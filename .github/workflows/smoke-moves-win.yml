@@ -1,0 +1,47 @@
+name: Smoke test moves-win
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-moves-win.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  PYTHONIOENCODING: utf-8
+# Add a movement in the packed editor, with a real mouse and real keys.
+jobs:
+  windows:
+    strategy: { fail-fast: false, matrix: { what: [facecat, facehero, faceleaf, facenew, faceless, facequick, facesmall, speed, touched, cat, leaf, new, small, unsaved, old-23, old-24] } }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    env: { WHAT: "${{ matrix.what }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/windows.ps1
+          Fetch $conf.NEW in '*setup.exe'
+          $sum, $name = "$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+'
+          if ((Get-FileHash "in/$name").Hash -ne $sum) { throw "$name is another file" }
+          Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION
+          python -m pip install -q pillow pyautogui uiautomation
+      - run: |
+          "PROCESSOR $((Get-CimInstance Win32_Processor).Name)"; $exe = "$env:LOCALAPPDATA\Programs\Bonekit Editor\bonekit-editor.exe"; $what, $v = $env:WHAT -split '-'
+          if ($v) { gh release download "v0.1.0-alpha.$v" -R $env:GITHUB_REPOSITORY -D old -p bonekit-windows-x64.zip; Expand-Archive old/bonekit-windows-x64.zip old; $b = (Get-ChildItem old -Recurse -Filter bonekit.exe).FullName }
+          python smoke/moves.py $exe $what $b; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-moves-windows-${{ matrix.what }}", path: pictures, retention-days: 1 }
+  tools:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/config; f=bonekit-linux-x64.tar.gz; [ "$RUNNER_OS" = Windows ] && f=bonekit-windows-x64.zip
+          gh release download $NEW -R "$GITHUB_REPOSITORY" -D in -p $f; (cd in && grep "  $f" ../smoke/SHA256SUMS | sha256sum -c && { case $f in *.zip) 7z x -y $f >/dev/null ;; *) tar -xzf $f ;; esac; })
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python; $py smoke/tools.py "$(find in -name 'bonekit' -type f -o -name bonekit.exe -type f | head -1)" && $py smoke/guide.py "$(find in -name 'bonekit' -type f -o -name bonekit.exe -type f | head -1)"
+# try new windows 1

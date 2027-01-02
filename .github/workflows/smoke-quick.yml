@@ -1,0 +1,31 @@
+name: Smoke test quick
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-quick.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  quick:
+    strategy: { fail-fast: false, matrix: { what: [drags, doubles, look], n: [1, 2, 3, 4, 5] } }
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/windows.ps1; "PROCESSOR $((Get-CimInstance Win32_Processor).Name), $((Get-CimInstance Win32_VideoController).Name)"
+          Fetch $conf.NEW in '*setup.exe'; $sum = "$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+'
+          if ((Get-FileHash "in/$($sum[1])").Hash -ne $sum[0]) { throw 'another file' }
+          if ('${{ matrix.what }}' -eq 'look') { Fetch $conf.OLD old '*setup.exe'; Install old/bonekit-editor-windows-x64-setup.exe $conf.OLDVERSION; Copy-Item $to C:\ed-old -Recurse }
+          Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION; Copy-Item $to C:\ed-new -Recurse
+      - run: |
+          if ('${{ matrix.what }}' -eq 'look') { python -m pip install -q pillow; smoke/quick.ps1 C:\ed-old\bonekit-editor.exe old look; smoke/quick.ps1 C:\ed-new\bonekit-editor.exe new look; python smoke/look.py old new; exit $LASTEXITCODE }
+          smoke/quick.ps1 C:\ed-new\bonekit-editor.exe new ${{ matrix.what }}; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "quick-${{ matrix.what }}-${{ matrix.n }}", path: out, retention-days: 1 }
+# try new windows 1

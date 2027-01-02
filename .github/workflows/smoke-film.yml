@@ -1,0 +1,68 @@
+name: Smoke test film
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-film.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/windows.ps1; Fetch $conf.NEW in '*setup.exe'
+          $sum = ("$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+')[0]; if ((Get-FileHash in/bonekit-editor-windows-x64-setup.exe).Hash -ne $sum) { throw 'another file' }; "$sum"
+          Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION
+      - name: By hand
+        run: |
+          $e = "$env:LOCALAPPDATA\Programs\Bonekit Editor\bonekit-editor.exe"; python smoke/imports.py $e; smoke/film.ps1 $e
+      - name: Windows opens them
+        shell: powershell
+        run: smoke/plays.ps1 "$pwd\out\my films $([char]0xF1)"
+      - name: Without Media Foundation, as an N edition
+        run: |
+          foreach ($f in Get-ChildItem C:\Windows\System32 -Filter 'mf*.dll') { takeown /f $f.FullName | Out-Null; icacls $f.FullName /grant 'Administrators:F' | Out-Null; Move-Item $f.FullName ($f.FullName + '.away') -ErrorAction SilentlyContinue }; "THERE $(Test-Path C:\Windows\System32\mfplat.dll)"
+          smoke/film.ps1 "$env:LOCALAPPDATA\Programs\Bonekit Editor\bonekit-editor.exe"; if ($LASTEXITCODE -ne 3) { throw 'it did not say so' }; exit 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: out-windows, path: out, retention-days: 1 }
+  soft:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/windows.ps1; Fetch $conf.NEW in '*setup.exe'
+          $sum = ("$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+')[0]; if ((Get-FileHash in/bonekit-editor-windows-x64-setup.exe).Hash -ne $sum) { throw 'another file' }; "$sum"
+          Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION
+      - run: smoke/film.ps1 "$env:LOCALAPPDATA\Programs\Bonekit Editor\bonekit-editor.exe" soft
+      - shell: powershell
+        run: smoke/plays.ps1 "$pwd\out\my films $([char]0xF1)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: out-windows-soft, path: out, retention-days: 1 }
+  # The same two films by the version before and by the new one, on one machine.
+  before:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/windows.ps1; Fetch $conf.NEW in '*setup.exe'
+          $sum = ("$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+')[0]; if ((Get-FileHash in/bonekit-editor-windows-x64-setup.exe).Hash -ne $sum) { throw 'another file' }; "$sum"
+          Fetch $conf.OLD old '*setup.exe'; Install old/bonekit-editor-windows-x64-setup.exe $conf.OLDVERSION; Copy-Item $to C:\ed-old -Recurse
+          Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION
+      - run: smoke/film.ps1 C:\ed-old\bonekit-editor.exe plain old-
+      - run: smoke/film.ps1 "$env:LOCALAPPDATA\Programs\Bonekit Editor\bonekit-editor.exe" plain new-
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: out-windows-before, path: out, retention-days: 1 }
+# try new windows 1

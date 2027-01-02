@@ -1,0 +1,135 @@
+name: Smoke test windows
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-windows.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+defaults:
+  run:
+    shell: pwsh
+jobs:
+  fresh:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the files and compare their checksums
+        run: |
+          . smoke/windows.ps1
+          Fetch $conf.NEW in '*windows*'
+          foreach ($line in Get-Content smoke/SHA256SUMS | Select-String windows) {
+            $sum, $name = "$line" -split '\s+'
+            if ((Get-FileHash "in/$name").Hash -ne $sum) { throw "$name is another file" }
+            "$name $sum"
+          }
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          Get-CimInstance Win32_VideoController | Format-List Name, DriverVersion, CurrentHorizontalResolution
+      - name: The program of the zip builds a character
+        if: ${{ !cancelled() }}
+        run: |
+          Expand-Archive in/bonekit-windows-x64.zip bin
+          smoke/build.ps1 (Resolve-Path bin/bonekit.exe) zip
+      - name: And a switch, and a finished component
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bash smoke/switch.sh bin/bonekit.exe zip && bash smoke/take.sh bin/bonekit.exe zip
+      - name: Install silently
+        id: install
+        if: ${{ !cancelled() }}
+        run: . smoke/windows.ps1; Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION
+      - name: The installed program builds a character
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: . smoke/windows.ps1; smoke/build.ps1 "$to\bonekit.exe" installed
+      - name: And a finished component
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: bash smoke/take.sh "$(cygpath -u "$LOCALAPPDATA")/Programs/Bonekit Editor/bonekit.exe" installed
+      - name: The editor stays open for 25 seconds
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: . smoke/windows.ps1; Editor windows-fresh 25 'characters\kirana'
+      - name: Uninstall
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: . smoke/windows.ps1; Uninstall
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-windows, path: pictures, retention-days: 1 }
+  player:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the player and compare its checksum
+        run: |
+          . smoke/windows.ps1
+          Fetch $conf.NEW in '*web-player*'
+          $sum, $name = "$(Get-Content smoke/SHA256SUMS | Select-String web-player)" -split '\s+'
+          if ((Get-FileHash "in/$name").Hash -ne $sum) { throw "$name is another file" }
+          "$name $sum"
+      - name: Unpack it as Explorer does, serve the folder as its README says, and click Pip
+        run: |
+          Expand-Archive in/bonekit-web-player.zip unpacked
+          Get-ChildItem -Recurse unpacked | Format-Table FullName, Length
+          Get-Content unpacked/bonekit-web-player/bonekit.js -TotalCount 1
+          Copy-Item tests/view/package.json, tests/view/package-lock.json smoke
+          Push-Location smoke; npm ci --ignore-scripts --no-audit --no-fund; Pop-Location
+          mkdir pictures -Force | Out-Null
+          python --version
+          'the registry says for .js and .wasm:'; foreach ($e in '.js', '.wasm') { "$e $((Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\$e" -ErrorAction SilentlyContinue).'Content Type')" }
+          $p = Start-Process python '-m', 'http.server' -WorkingDirectory unpacked/bonekit-web-player -PassThru -RedirectStandardError served.txt
+          Start-Sleep 3
+          $bad = 0
+          foreach ($c in 'chrome', 'msedge') { node smoke/pip.mjs http://localhost:8000/ $c pictures/pip-$c.png; if ($LASTEXITCODE) { $bad++ } }
+          $p.Kill(); if ($bad) { throw "$bad browsers failed" }
+          exit 0
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-player, path: pictures, retention-days: 1 }
+  over:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch both installers
+        run: . smoke/windows.ps1; Fetch $conf.OLD old '*setup.exe'; Fetch $conf.NEW in '*setup.exe'
+      - name: Install the older version, use it, and set something
+        run: |
+          . smoke/windows.ps1
+          Install old/bonekit-editor-windows-x64-setup.exe $conf.OLDVERSION
+          mkdir "$HOME\My characters" | Out-Null; Copy-Item characters\kirana, characters\oren "$HOME\My characters" -Recurse
+          Get-ChildItem "$HOME\My characters" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" } | Set-Content things.txt
+          Editor windows-old 15 "$HOME\My characters\kirana"
+          # As the settings write them.
+          Set-Content "$settings\size.txt" 1.25 -NoNewline; Set-Content "$settings\motion.txt" less -NoNewline
+          Settings | Tee-Object before.txt
+          if (!(Select-String kirana "$settings\recent.txt" -Quiet)) { throw 'the old one remembers nothing, so nothing can be lost' }
+      - name: Install the new version over it
+        run: |
+          . smoke/windows.ps1
+          $was = (Get-ItemProperty $key).InstallLocation
+          Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION
+          if ((Get-ItemProperty $key).InstallLocation -ne $was) { throw 'another folder' }
+          $entries = @(Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | Where-Object Name -like '*Bonekit*')
+          if ($entries.Count -ne 1) { throw "$($entries.Count) entries in the list of programs" }
+          Settings | Tee-Object after.txt
+          if (Compare-Object (Get-Content before.txt) (Get-Content after.txt)) { throw 'the settings changed' }
+          'one entry, the same folder, and every file of the settings is the same'
+      - name: It opens what was open, with the settings kept
+        run: |
+          . smoke/windows.ps1
+          Editor windows-over 25
+          if ((Get-Content "$settings\size.txt" -Raw).Trim() -ne '1.25') { throw 'size' }
+          if ((Get-Content "$settings\motion.txt" -Raw).Trim() -ne 'less') { throw 'motion' }
+          foreach ($f in 'recent.txt', 'tabs.txt') { if (!(Select-String kirana "$settings\$f" -Quiet)) { throw $f } else { "$f still names Kirana" } }
+          Get-ChildItem $settings | Format-Table Name, Length
+          if (Test-Path "$settings\*crash*") { throw 'it wrote down a crash' }
+          if (Compare-Object (Get-Content things.txt) (Get-ChildItem "$HOME\My characters" -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Path) $($_.Hash)" })) { throw 'a character has changed' } else { 'no byte of the characters has changed' }
+      - name: Uninstall, and the settings stay
+        run: . smoke/windows.ps1; Uninstall; if (!(Test-Path "$settings\size.txt")) { throw 'the settings are gone' } else { 'the settings are still there' }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-windows-over, path: pictures, retention-days: 1 }
+# try new windows 1

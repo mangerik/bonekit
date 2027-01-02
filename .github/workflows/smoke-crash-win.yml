@@ -1,0 +1,27 @@
+name: Smoke test crash-win
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-crash-win.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --manifest-path smoke/stand/Cargo.toml; if ($LASTEXITCODE) { throw 'cargo' }; cp smoke/stand/target/debug/claude-agent-acp.exe .; python -m pip install -q pillow
+      - run: |
+          . smoke/windows.ps1; $env:PYTHONUTF8 = 1; $bad = 0; $f = 'bonekit-editor-windows-x64-setup.exe'
+          foreach ($v in 'old', 'new') { $env:TAG = if ($v -eq 'old') { $conf.CRASHED } else { '' }; $tag = if ($env:TAG) { $env:TAG } else { $conf.NEW }; Fetch $tag $v $f; if ($v -eq 'old') { Fetch $tag $v SHA256SUMS }; $sums = if ($v -eq 'old') { 'old/SHA256SUMS' } else { 'smoke/SHA256SUMS' }
+            if ((Get-FileHash "$v/$f").Hash -ne ("$(Get-Content $sums | Select-String setup.exe)" -split '\s+')[0]) { throw 'another file' }
+            Install "$v/$f" $(if ($v -eq 'old') { $conf.CRASHEDVERSION } else { $conf.VERSION }); "== $v"; python smoke/gallery.py "$to\bonekit-editor.exe" crash; if ($LASTEXITCODE) { $bad++ }; Move-Item pictures "pictures-$v" }; $env:TAG = ''; '== added'; python smoke/gallery.py "$to\bonekit-editor.exe" added; if ($LASTEXITCODE) { $bad++ }; Move-Item pictures pictures-added; exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-crash-windows, path: "pictures*", retention-days: 1 }
+# try new windows 1

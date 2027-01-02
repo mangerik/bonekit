@@ -1,0 +1,42 @@
+name: Smoke test first-windows
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-first-windows.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  REHEARSAL: ""
+jobs:
+  first:
+    strategy: { fail-fast: false, matrix: { include: [{ what: first, n: 1 }, { what: first, n: 2 }, { what: first, n: 3 }, { what: first, n: 4 }, { what: canvas, n: 1 }, { what: canvas, n: 2 }, { what: canvas, n: 3 }, { what: draw, n: 1 }, { what: draw, n: 2 }, { what: draw, n: 3 }, { what: component, n: 1 }, { what: component, n: 2 }, { what: left, n: 1 }, { what: left, n: 2 }] } }
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the installer and compare its checksum
+        run: |
+          . smoke/windows.ps1
+          Fetch $conf.NEW in '*setup.exe'
+          $sum, $name = "$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+'
+          if ((Get-FileHash "in/$name").Hash -ne $sum) { throw "$name is another file" }
+          "$name $sum"
+          Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION
+      - name: The stand-in agent of the editor's tests
+        if: ${{ !contains('component left', matrix.what) }}
+        run: cargo build --manifest-path smoke/stand/Cargo.toml; if ($LASTEXITCODE) { throw 'cargo' }; cp smoke/stand/target/debug/claude-agent-acp.exe .
+      - name: The first start
+        env: { WHAT: "${{ matrix.what }}" }
+        run: |
+          "PROCESSOR $((Get-CimInstance Win32_Processor).Name)"
+          if ($env:WHAT -in 'component', 'left') { python -m pip install -q pillow; python smoke/joints.py $env:WHAT "$env:LOCALAPPDATA\Programs\Bonekit Editor\bonekit-editor.exe"; exit $LASTEXITCODE }
+          smoke/first.ps1 $env:REHEARSAL
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-${{ matrix.what }}-windows-${{ matrix.n }}", path: pictures, retention-days: 1 }
+# try new windows 1
