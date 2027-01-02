@@ -43,6 +43,7 @@ pub fn look(order: &Order) -> Result<Seen, String> {
     let (words, sheet) = seen.map_err(|text| format!("{name}: {text}"))?;
     Ok(Seen {
         words: format!("{name}: {words}"),
+        asked: None,
         png: order.out.map(|_| encode(&sheet)),
     })
 }

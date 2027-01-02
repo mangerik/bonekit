@@ -109,7 +109,11 @@ pub fn look(order: &Order, read: &Read) -> Result<Seen, String> {
     for hint in &read.hints {
         let _ = writeln!(words, "hint: {hint}");
     }
-    Ok(Seen { words, png })
+    Ok(Seen {
+        words,
+        asked: None,
+        png,
+    })
 }
 
 fn painted(scene: &Scene, seen_from: Rect, size: usize) -> Canvas {

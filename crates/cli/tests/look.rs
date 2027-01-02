@@ -5,6 +5,7 @@
 #![allow(clippy::disallowed_types)]
 
 use std::fmt::Write;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -155,6 +156,69 @@ fn a_clip_has_its_face_large_and_questions_beside_the_picture() {
     assert!(!text.contains("the picture"), "{text}");
     let (_, text, _) = look(&["characters/_mascot", "-o", place]);
     assert!(!text.contains("answer from"), "{text}");
+}
+
+/// Whoever is asked for the mouth of a loader draws one, and nobody wanted it.
+#[test]
+fn only_what_a_character_has_is_asked_for() {
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("asked.png");
+    let all = ["the mouth", "the brows", "over the face", "a limb"];
+    for (name, clip, wanted) in [
+        ("_mascot", "cheer", [true; 4]),
+        ("_template", "walk", [false, false, false, true]),
+        ("_switch", "click", [false, false, true, false]),
+        ("_loader", "done", [false; 4]),
+    ] {
+        let folder = format!("characters/{name}");
+        let (_, text, _) = look(&[&folder, "--clip", clip, "-o", out.to_str().unwrap()]);
+        let (_, asked) = text.split_once("answer from the picture").unwrap();
+        assert_eq!(
+            all.map(|one| asked.contains(one)),
+            wanted,
+            "{name}: {asked}"
+        );
+    }
+}
+
+/// A flat mascot has no `[face]`, and in the strongest moment only the mouth of the recipe.
+#[test]
+fn a_mouth_of_the_recipe_is_a_face_too() {
+    let temp = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let (folder, out) = (temp.join("laughs"), temp.join("laughs.png"));
+    fs::create_dir_all(&folder).unwrap();
+    for (file, from, to) in [
+        (
+            "drawing.svg",
+            "</svg>",
+            r##"<path id="laugh" d="M180 230Q205 240 230 230Q228 262 205 262Q182 262 180 230Z" fill="#3A1B2E"/></svg>"##,
+        ),
+        (
+            "character.toml",
+            "[parts]",
+            "[clip.glad]\nlength = 1.0\nhead = [[0.0, 0], [0.5, 9], [1.0, 0]]\n\"laugh.show\" = 1\n[rest]\n\"laugh.show\" = 0\n[parts]\nlaugh = { bone = \"head\" }",
+        ),
+    ] {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../characters/_template");
+        let text = fs::read_to_string(root.join(file)).unwrap();
+        fs::write(folder.join(file), text.replacen(from, to, 1)).unwrap();
+    }
+    let place = [
+        folder.to_str().unwrap(),
+        "--clip",
+        "glad",
+        "-o",
+        out.to_str().unwrap(),
+    ];
+    for (moments, wanted) in [
+        ("8", [1280, 960]),
+        ("20", [1600, 1280 + 320]),
+        ("25", [1600, 1600]),
+    ] {
+        let (code, _, errors) = look(&[&place[..], &["--moments", moments]].concat());
+        assert_eq!(code, Some(0), "{errors}");
+        // A sheet that is as high as most models see has no room for one more row.
+        assert_eq!(size(&out), wanted, "{moments}");
+    }
 }
 
 #[test]
