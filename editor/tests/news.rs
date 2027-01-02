@@ -47,21 +47,17 @@ fn shown(window: &Window) -> bool {
     there(window, "Got it")
 }
 
-fn draft(window: &Window) -> String {
-    let field = window.harness.get_by_label("Say what should change");
-    field.value().unwrap_or_default()
-}
-
-/// The bell in the picture, which is read and drawn beside the window.
+/// The bun in the picture, which is read and drawn beside the window.
 fn wait_for_the_picture(window: &mut Window) {
     let begun = std::time::Instant::now();
-    let bell = |p: &image::Rgba<u8>| matches!(p.0, [r, g, b, _] if r > 200 && g < 110 && b < 60);
+    // It is red now and then.
+    let bun = |p: &image::Rgba<u8>| matches!(p.0, [r, g, b, _] if r > 235 && (100..240).contains(&g) && b < 215);
     while window
         .harness
         .render()
         .unwrap()
         .pixels()
-        .filter(|p| bell(p))
+        .filter(|p| bun(p))
         .count()
         < 3000
     {
@@ -234,14 +230,14 @@ fn tells_all_that_was_missed_and_what_to_do() {
     let document = window.harness.state().document().unwrap();
     assert_eq!((&document.name[..], document.unsaved()), ("kirana", false));
     window.settle();
-    assert_eq!(draft(&window), "Let it get a fright and jump");
+    assert!(there(&window, "Add Laugh"));
     drop(window);
     own::remove(folder.parent().unwrap()).unwrap();
 }
 
 /// Who has nothing open gets a copy of Kirana, beside the characters that are there.
 #[test]
-fn leads_to_the_chat_without_a_character() {
+fn leads_to_the_movements_without_a_character() {
     let _alone = left_by(&[("welcome.txt", "shown"), ("version.txt", OWN)]);
     let home = kit::own_folder("news-home").join("my-game");
     std::fs::create_dir_all(&home).unwrap();
@@ -252,7 +248,7 @@ fn leads_to_the_chat_without_a_character() {
         window.settle();
         let open = window.harness.state().document().unwrap();
         assert_eq!(open.path, home.join("kirana").canonicalize().unwrap());
-        assert_eq!(draft(&window), "Let it get a fright and jump");
+        assert!(there(&window, "Add Laugh"));
         window.picture("news-tried");
     }
     own::remove(home.parent().unwrap()).unwrap();
@@ -277,7 +273,7 @@ fn stands_still_with_less_motion() {
         // It comes to rest at the picture that is whole.
         window.run(20);
         let one = picture(&mut window);
-        // The bell jumps at first, and is at rest after two seconds.
+        // The bun laughs at first, and is angry after two seconds.
         window.run(120);
         let two = picture(&mut window);
         assert_eq!(one != two, moves, "{word}");
