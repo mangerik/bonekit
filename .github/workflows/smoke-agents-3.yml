@@ -1,0 +1,35 @@
+name: Smoke test agents-3
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-agents-3.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  agents:
+    strategy:
+      fail-fast: false
+      matrix: { what: [agy], n: [1, 2, 3, 4, 5] }
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the installer and compare its checksum
+        run: |
+          . smoke/windows.ps1
+          Fetch $conf.NEW in '*setup.exe'
+          $sum, $name = "$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+'
+          if ((Get-FileHash "in/$name").Hash -ne $sum) { throw "$name is another file" }
+          "$name $sum"
+      - name: The open editor finds the agent
+        run: smoke/agents.ps1 ${{ matrix.what }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-agents-${{ matrix.what }}-${{ matrix.n }}", path: pictures, retention-days: 1 }
+# try new both 1

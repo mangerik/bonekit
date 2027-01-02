@@ -1,0 +1,37 @@
+name: Smoke test moves
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-moves.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  PYTHONIOENCODING: utf-8
+# Add a movement in the packed editor, with a real mouse and real keys.
+jobs:
+  linux:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04], what: [facecat, facehero, faceleaf, facenew, faceless, facequick, facesmall, touched, cat, leaf, new, small, unsaved, old-23, old-24] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/config; gh release download $NEW -R "$GITHUB_REPOSITORY" -D in -p '*linux-x64.deb'; (cd in && grep 'linux-x64.deb' ../smoke/SHA256SUMS | shasum -a 256 -c)
+          WHAT=${{ matrix.what }} smoke/moves.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-moves-${{ matrix.os }}-${{ matrix.what }}", path: pictures, retention-days: 1 }
+  tools:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/config; f=bonekit-linux-x64.tar.gz; [ "$RUNNER_OS" = Windows ] && f=bonekit-windows-x64.zip
+          gh release download $NEW -R "$GITHUB_REPOSITORY" -D in -p $f; (cd in && grep "  $f" ../smoke/SHA256SUMS | sha256sum -c && { case $f in *.zip) 7z x -y $f >/dev/null ;; *) tar -xzf $f ;; esac; })
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python; $py smoke/tools.py "$(find in -name 'bonekit' -type f -o -name bonekit.exe -type f | head -1)" && $py smoke/guide.py "$(find in -name 'bonekit' -type f -o -name bonekit.exe -type f | head -1)"
+# try new both 1

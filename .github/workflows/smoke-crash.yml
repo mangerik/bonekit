@@ -1,0 +1,23 @@
+name: Smoke test crash
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-crash.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --manifest-path smoke/stand/Cargo.toml && cp smoke/stand/target/debug/claude-agent-acp .
+      - run: |
+          . smoke/config; bad=0; for v in old new; do echo "== $v"; [ $v = old ] && export TAG=$CRASHED || unset TAG; smoke/gallery.sh crash || bad=1; mv pictures pictures-$v; pkill Xvfb || true; sleep 1; done; echo '== added'; smoke/gallery.sh added || bad=1; mv pictures pictures-added; exit $bad
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-crash-linux, path: "pictures*", retention-days: 1 }
+# try new both 1

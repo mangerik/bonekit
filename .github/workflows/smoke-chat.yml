@@ -1,0 +1,52 @@
+name: Smoke test chat
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-chat.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+# The chat of alpha.25 with the stand-in agents, in the packed editor on Linux and Windows.
+jobs:
+  linux:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04], what: [only, half, taken, ai, ends, welcome] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build -q --manifest-path smoke/stand/Cargo.toml && cp smoke/stand/target/debug/claude-agent-acp .
+      - run: smoke/gallery.sh ${{ matrix.what }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-chat-${{ matrix.what }}-${{ matrix.os }}", path: pictures, retention-days: 1 }
+  rest:
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
+    env: { PART: '${{ matrix.part }}' }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build -q --manifest-path smoke/stand/Cargo.toml && cp smoke/stand/target/debug/claude-agent-acp .
+      - run: smoke/gallery.sh rest
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: 'pictures-chat-rest-${{ matrix.part }}', path: pictures, retention-days: 1 }
+  windows:
+    strategy: { fail-fast: false, matrix: { what: [only, half, taken, ai, ends, welcome] } }
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          . smoke/windows.ps1; Fetch $conf.NEW in '*setup.exe'
+          $sum = ("$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+')[0]; if ((Get-FileHash in/bonekit-editor-windows-x64-setup.exe).Hash -ne $sum) { throw 'another file' }; "$sum"
+          Install in/bonekit-editor-windows-x64-setup.exe $conf.VERSION; python -m pip install -q pillow
+          cargo build -q --manifest-path smoke/stand/Cargo.toml; if ($LASTEXITCODE) { throw 'cargo' }; cp smoke/stand/target/debug/claude-agent-acp.exe .
+      - run: $env:PYTHONUTF8 = 1; python smoke/gallery.py "$env:LOCALAPPDATA\Programs\Bonekit Editor\bonekit-editor.exe" ${{ matrix.what }}; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-chat-${{ matrix.what }}-windows", path: pictures, retention-days: 1 }
+# try new both 1

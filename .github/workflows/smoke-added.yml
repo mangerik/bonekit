@@ -1,0 +1,39 @@
+name: Smoke test added
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-added.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  windows:
+    strategy: { fail-fast: false, matrix: { what: [added, kept] } }
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --manifest-path smoke/stand/Cargo.toml; if ($LASTEXITCODE) { throw 'cargo' }; cp smoke/stand/target/debug/claude-agent-acp.exe .; python -m pip install -q pillow
+      - run: |
+          . smoke/windows.ps1; $env:PYTHONUTF8 = 1; $bad = 0; $f = 'bonekit-editor-windows-x64-setup.exe'
+          Fetch $conf.NEW new $f; if ((Get-FileHash "new/$f").Hash -ne ("$(Get-Content smoke/SHA256SUMS | Select-String setup.exe)" -split '\s+')[0]) { throw 'another file' }
+          Install "new/$f" $conf.VERSION; python smoke/gallery.py "$to\bonekit-editor.exe" ${{ matrix.what }}; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-${{ matrix.what }}-windows", path: "pictures*", retention-days: 1 }
+  linux:
+    strategy: { fail-fast: false, matrix: { what: [added, kept] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --manifest-path smoke/stand/Cargo.toml && cp smoke/stand/target/debug/claude-agent-acp .
+      - run: |
+          smoke/gallery.sh ${{ matrix.what }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-${{ matrix.what }}-linux", path: "pictures*", retention-days: 1 }
+# try new both 1
