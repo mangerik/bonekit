@@ -522,7 +522,11 @@ fn sections_that_cannot_be_written_into_are_named() {
 
 /// Both files of a movement that is given to the face from the side, after these changes of its data and its drawing.
 fn on_side(id: &str, data: &[[&str; 2]], drawing: &[[&str; 2]]) -> [String; 2] {
-    let mut subject = Subject::of("crates/moves/tests/faces/side");
+    on("crates/moves/tests/faces/side", id, data, drawing)
+}
+
+fn on(face: &str, id: &str, data: &[[&str; 2]], drawing: &[[&str; 2]]) -> [String; 2] {
+    let mut subject = Subject::of(face);
     for [was, is] in data {
         assert!(subject.data.contains(was));
         subject.data = subject.data.replace(was, is);
@@ -638,4 +642,37 @@ fn a_snout_is_no_beak_where_a_mouth_is() {
     let angry = named("angry").unwrap();
     let (texts, _) = add(subject.texts(), &subject.body(&c), angry, Choice::default()).unwrap();
     assert!(texts[1].contains("id=\"mouth_frown\""));
+}
+
+/// Narrow eyes look stern wherever they look, so they turn round as the others do, and the line around them goes.
+#[test]
+fn narrow_eyes_are_dizzy_too() {
+    let dizzy = |high: u32| {
+        let eye = |id: &str, x: u32| {
+            let was =
+                format!("<circle id=\"{id}\" cx=\"{x}\" cy=\"440\" r=\"44\" fill=\"#0E1730\"/>");
+            let is = format!(
+                "<ellipse id=\"{id}\" cx=\"{x}\" cy=\"440\" rx=\"44\" ry=\"{high}\" fill=\"#FFF\"/>"
+            );
+            [was, is]
+        };
+        let eyes = [eye("eye", 290), eye("eye_r", 410)];
+        let liner = "<path id=\"liner\" d=\"M244 430Q290 400 336 430\" fill=\"none\" stroke=\"#222\" stroke-width=\"5\"/>\n</svg>";
+        on(
+            "crates/moves/tests/faces/egg",
+            "dizzy",
+            &[[
+                "[face_parts]\n",
+                "[face_parts]\nliner = { at = [290, 440] }\n",
+            ]],
+            &[
+                [&eyes[0][0], &eyes[0][1]],
+                [&eyes[1][0], &eyes[1][1]],
+                ["</svg>", liner],
+            ],
+        )
+    };
+    let [data, drawing] = dizzy(30);
+    assert!(drawing.contains("eyes_spiral") && data.contains("liner.show"));
+    assert!(!dizzy(44)[1].contains("eyes_spiral"));
 }
