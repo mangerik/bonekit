@@ -592,6 +592,55 @@ base = [[0, 0], [0.5, 5], [1, 0]]
         }
     }
 
+    /// The agent writes the drawing, the person takes it, and character.toml comes only then, without what was saved.
+    #[test]
+    fn what_was_saved_and_in_no_question_stays_when_the_other_file_comes() {
+        let shape = "<path id=\"c\" d=\"M41 22h9v9z\" fill=\"red\"/>";
+        let part = (
+            "b = { on = \"tip\" }\n",
+            "b = { on = \"tip\" }\nc = { on = \"tip\" }\n",
+        );
+        let mine = but(&start(), &[QUICK[0], QUICK[1], part]);
+        for answer in [true, false] {
+            let place = Place::new("later");
+            let mut document = place.open();
+            document.watch();
+            becomes(&mut document, &mine);
+            document.save();
+            let drawing = but(&start(), &[(shape, "")]);
+            std::fs::write(place.0.join(FILES[1]), &drawing[1]).unwrap();
+            document.look_now();
+            document.settle_clash(answer);
+            let text = but(&start(), &[("[45, 20]", "[45, 25]")]);
+            std::fs::write(place.0.join(FILES[0]), &text[0]).unwrap();
+            document.look_now();
+            let now = place.disk();
+            assert!(faults(&now).is_empty() && document.clash.is_none());
+            assert!(now[0].contains("length = 1.41") && now[0].contains("[45, 25]"));
+            assert_eq!(now[0].contains("c = {"), answer);
+        }
+    }
+
+    /// Both have moved one shape, and something else does not go together. The question names the shape, and each answer
+    /// has its own.
+    #[test]
+    fn a_shape_of_both_is_in_the_question_too() {
+        let mine = but(&start(), &[QUICK[0], QUICK[1], ("M1 1h9", "M5 1h9")]);
+        let theirs = but(&start(), &[LAYER, ("M1 1h9", "M7 1h9")]);
+        for way in WAYS {
+            for answer in [true, false] {
+                let place = Place::new("shape");
+                let mut document = meet(&place, way, &mine, &theirs);
+                let about = document.clash.as_ref().map(|c| c.about());
+                assert_eq!(about.as_deref(), Some("point, a"), "{way:?}");
+                document.settle_clash(answer);
+                document.save();
+                assert_eq!(place.disk()[1].contains("M5 1h9"), answer, "{way:?}");
+                assert_eq!(place.disk()[1].contains("M7 1h9"), !answer, "{way:?}");
+            }
+        }
+    }
+
     /// What was not saved in one file comes back beside another one that somebody has changed since, and both are shown.
     #[test]
     fn the_next_start_shows_what_has_come_since() {

@@ -707,6 +707,23 @@ impl Watched {
         }
     }
 
+    /// The person has this from now on, with less in it than was saved. What is left of that may still be missed.
+    fn refused(&mut self, i: usize, text: &str) {
+        let own = &self.mine[i];
+        if i == 0 {
+            let [now, own] = [text, own].map(|t| said(t).unwrap_or_default());
+            for older in &mut self.data {
+                *older = without(&now, &own, older, &BTreeMap::new());
+            }
+            return;
+        }
+        for older in &mut self.drawing {
+            if let Some((less, _)) = joined(own, older, text, bonekit_core::merge) {
+                *older = less;
+            }
+        }
+    }
+
     /// Whether the person has saved a change of each file.
     fn changed(&self) -> [bool; 2] {
         let data = said(&self.mine[0]);
@@ -916,8 +933,11 @@ impl Document {
                         Ok(text) => [text.clone(), text],
                         Err(sides) => [sides.mine, sides.theirs],
                     }),
-                    None => joined(base[1], &own[1], &theirs[1], bonekit_core::merge)
-                        .map(|(text, _)| [text.clone(), text]),
+                    None => {
+                        let join = |a, b| joined(base[1], a, b, bonekit_core::merge);
+                        let ways = join(&own[1], &theirs[1]).zip(join(&theirs[1], &own[1]));
+                        ways.map(|((mine, _), (theirs, _))| [mine, theirs])
+                    }
                 };
                 match came {
                     Some([a, b]) => (out[0][i], out[1][i]) = (a, b),
@@ -1116,6 +1136,9 @@ impl Document {
                         0 => watched.data = sides.less.0,
                         _ => watched.drawing = sides.less.1,
                     }
+                } else if sides.unfit && sides.disk == watched.mine[i] {
+                    // The agent has not written this file, and may still write it without what was saved.
+                    watched.refused(i, &sides.theirs);
                 } else {
                     watched.agreed(i, &sides.disk);
                 }
