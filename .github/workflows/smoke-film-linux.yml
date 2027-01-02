@@ -1,0 +1,29 @@
+name: Smoke test film-linux
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-film-linux.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  ubuntu:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04], how: [with, without] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          gh release download smoke-alpha25 -R "$GITHUB_REPOSITORY" -D in -p '*linux-x64.deb'; grep 'editor-linux-x64.deb' smoke/SHA256SUMS | (cd in && sha256sum -c)
+          sudo apt-get update -q >/dev/null; sudo apt-get install -qy ./in/*.deb xvfb xfwm4 xdotool xclip imagemagick tesseract-ocr zenity mesa-vulkan-drivers libgl1-mesa-dri dbus-x11 gstreamer1.0-tools gstreamer1.0-plugins-base-apps gstreamer1.0-plugins-good gstreamer1.0-libav >/dev/null
+          sudo apt-get install -qy at-spi2-core python3-gi gir1.2-atspi-2.0 >/dev/null; . smoke/config; gh release download "$OLD" -R "$GITHUB_REPOSITORY" -D old -p bonekit-editor-linux-x64.deb; dpkg -x old/*.deb before
+          if [ ${{ matrix.how }} = with ]; then sudo apt-get install -qy ffmpeg >/dev/null; else sudo apt-get remove -qy ffmpeg >/dev/null; fi; which ffmpeg || true
+      - run: dbus-run-session smoke/film.sh ${{ matrix.how }}
+      - if: matrix.how == 'with'
+        run: smoke/plays.sh "out/my films ñ"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "out-${{ matrix.os }}-${{ matrix.how }}", path: out, retention-days: 1 }
+# try new deb 1

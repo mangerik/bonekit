@@ -1,0 +1,23 @@
+name: Smoke test worded
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-worded.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  REHEARSAL: ""
+jobs:
+  # Words, dashes and a faded group: written and built by the packed program, played by the packed addon in Godot and by the packed web player, and by those of the version before.
+  plays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/worded.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-worded, path: pictures, retention-days: 1 }
+# try new deb 1

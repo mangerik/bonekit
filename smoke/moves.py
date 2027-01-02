@@ -136,7 +136,8 @@ def click(a, b): move(a, b); time.sleep(.4); button(True); time.sleep(.1); butto
 def middle(r): return r[0] + r[2] / 2, r[1] + r[3] / 2
 def card(name):
     """The cards of a game character begin below what it has already: the wall is scrolled until the whole card is in sight."""
-    for _ in range(20):
+    global rolled
+    for rolled in range(20):
         r = None
         while r != place(name): r = place(name); time.sleep(.4)  # it still glides
         w = window(); low = r[1] + r[3] > w[1] + w[3] - 6

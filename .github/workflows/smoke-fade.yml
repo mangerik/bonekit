@@ -1,0 +1,31 @@
+name: Smoke test fade
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-fade.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  # A character that fades, built by the packed program, in Godot with the packed addon: painted, and held against what the program and the tests say.
+  godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          gh release download smoke-alpha25 -R "$GITHUB_REPOSITORY" -D in -p bonekit-linux-x64.tar.gz -p bonekit-godot-addon.zip; grep -E 'bonekit-linux|addon' smoke/SHA256SUMS | (cd in; sha256sum -c)
+          curl -fsSL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip; echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip" | sha256sum -c; unzip -q godot.zip -d "$RUNNER_TEMP"; echo "GODOT=$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64" >>"$GITHUB_ENV"
+          rm -rf godot/addons/bonekit; mkdir zip prog; unzip -q in/bonekit-godot-addon.zip -d zip; cp -R "$(find zip -type d -path '*addons/bonekit' | head -1)" godot/addons/; grep version= godot/addons/bonekit/plugin.cfg; git status --short godot | head
+          tar -xzf in/bonekit-linux-x64.tar.gz -C prog; sudo apt-get update -q >/dev/null; sudo apt-get install -qy xvfb libgl1-mesa-dri mesa-vulkan-drivers >/dev/null
+      - run: smoke/fade.sh "$(find "$PWD/prog" -name bonekit -type f)" "$GODOT"
+      - run: |
+          "$GODOT" --headless --path godot --import >/dev/null 2>&1 || true; mkdir -p out pictures; O=$PWD/editor/target/sheets; mkdir -p "$O"
+          tests/fades.sh "$O"; cmp "$O/_ghost.bonekit" made/_ghost.bonekit; xvfb-run -a "$GODOT" --path godot --rendering-method gl_compatibility --fixed-fps 60 -s ../tests/pictures.gd -- "$O" "$O"/_*.bonekit
+          find "$O" -name '*ghost*' | head -40; BONEKIT_PAINTED="$O" cargo test --release --locked -p bonekit-cli --bin bonekit -- --ignored --nocapture 2>&1 | tail -15; find "$O" -name '*.png' -path '*ghost*' -exec cp {} pictures/ \; ; find "$O" -maxdepth 1 -name '*.png' -exec cp {} pictures/ \;
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-fade-godot, path: pictures, retention-days: 1 }
+# try new deb 1

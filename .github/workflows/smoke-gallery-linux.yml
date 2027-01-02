@@ -1,0 +1,22 @@
+name: Smoke test gallery-linux
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-gallery-linux.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  linux:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04], what: [apart, watch, stand] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/gallery.sh ${{ matrix.what }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-gallery-${{ matrix.what }}-${{ matrix.os }}", path: pictures, retention-days: 1 }
+# try new deb 1

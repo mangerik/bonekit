@@ -125,7 +125,8 @@ def press(*names, edit=False):
     unasked()
     for _ in range(14):
         t = wait(*names, edit=edit); w = frame(); y = t[3] + t[5] / 2
-        if w[1] + 40 < y < w[1] + w[3] - 24: break
+        # Save is in the bar at the top, which does not scroll: turning the wheel for it would only make the stage larger.
+        if w[1] + 40 < y < w[1] + w[3] - 24 or names == ('Save',): break
         move(w[0] + w[2] * .6, w[1] + w[3] * .6); time.sleep(.2); wheel(-3 if y > w[1] + 40 else 3); time.sleep(.8)
     time.sleep(.4); t = seen(*names, edit=edit) or t; move(t[2] + t[4] / 2, t[3] + t[5] / 2); time.sleep(.5); button(True); time.sleep(.1); button(False); time.sleep(1.2); print('      pressed', t[1][:60], flush=True)
 def frame():

@@ -1,0 +1,24 @@
+name: Smoke test deb
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-deb.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  over:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-22.04, ubuntu-24.04] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/deb.sh ${{ matrix.os }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-${{ matrix.os }}", path: pictures, retention-days: 1 }
+# try new deb 1

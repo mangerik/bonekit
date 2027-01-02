@@ -1,0 +1,28 @@
+name: Smoke test first-linux
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-first-linux.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  REHEARSAL: ""
+  WHAT: ""
+jobs:
+  first:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-22.04, ubuntu-24.04], what: [first, canvas, component, left] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: The stand-in agent of the editor's tests
+        run: cargo build --manifest-path smoke/stand/Cargo.toml && cp smoke/stand/target/debug/claude-agent-acp .
+      - run: WHAT=${{ matrix.what }} smoke/first.sh ${{ matrix.os }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-${{ matrix.what }}-${{ matrix.os }}", path: pictures, retention-days: 1 }
+# try new deb 1
