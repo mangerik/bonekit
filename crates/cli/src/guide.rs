@@ -55,6 +55,15 @@ const RECIPES: [(&str, &str); 9] = [
     ),
 ];
 
+/// The recipe for a character as a small model can follow it: smaller edits, a whole face to begin with, and an earlier end.
+/// A large one draws less with it: 59 to 127 shapes instead of 194 to 211, in five runs and three.
+const CHARACTER_SMALL: &str = include_str!("../../../skills/bonekit/recipes/character-small.md");
+
+/// What takes the place of a topic for a small model.
+pub fn for_a_small_model(topic: Option<&str>) -> Option<String> {
+    (topic == Some("character")).then(|| CHARACTER_SMALL.into())
+}
+
 /// Each topic with the heading in docs/guide.md it begins with, and the one it ends before.
 const TOPICS: [(&str, &str, &str); 11] = [
     (
@@ -172,6 +181,7 @@ mod tests {
         let texts = [way_of_working()].into_iter();
         let lines = texts
             .chain(RECIPES.iter().map(|r| r.1))
+            .chain([CHARACTER_SMALL])
             .flat_map(str::lines);
         lines.flat_map(|line| line.split('`').skip(1).step_by(2))
     }
@@ -314,13 +324,16 @@ mod tests {
     /// A long recipe is read no better than a long skill, and costs the person more.
     #[test]
     fn recipes_are_short_and_say_when_to_look() {
-        for (topic, text) in RECIPES {
+        let small = ("character-small", CHARACTER_SMALL);
+        for (topic, text) in RECIPES.into_iter().chain([small]) {
             let words = text.split_whitespace().count();
             assert!((200..=1000).contains(&words), "{topic}: {words} words");
             assert!(text.starts_with("# "), "{topic}");
             assert!(!text.contains("Raka"), "{topic} names Raka");
             let looks = |l: &str| l.starts_with("## ") && l.contains("Look");
             assert!(topic == "wish" || text.lines().any(looks), "{topic}");
+        }
+        for (topic, text) in RECIPES {
             assert_eq!(guide(Some(topic)).as_deref(), Some(text));
         }
     }

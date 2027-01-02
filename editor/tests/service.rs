@@ -463,12 +463,19 @@ fn signs_in_and_goes_from_the_estimate_to_the_cost() {
         "OPENCODE_DISABLE_CLAUDE_CODE",
         "OPENCODE_DISABLE_MODELS_FETCH",
         "OPENCODE_DISABLE_AUTOUPDATE",
+        "BONEKIT_SMALL_MODEL",
         // macOS gives it to every program by itself.
         "__CF_USER_TEXT_ENCODING",
     ];
     for name in names {
         assert!(known.contains(&name.as_str().unwrap()), "{name}");
     }
+    // This model is not Claude, so the tools of Bonekit are told to ask less of it.
+    let begun = heard.iter().find(|m| m["method"] == "session/new").unwrap();
+    assert_eq!(
+        begun["params"]["mcpServers"][0]["env"],
+        json!([{ "name": "BONEKIT_SMALL_MODEL", "value": "1" }])
+    );
 
     // The next message goes on with the same conversation, in a run of its own.
     order("switch", json!({}));

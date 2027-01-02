@@ -11,9 +11,22 @@ First: does it need Bonekit? A button that changes its colour is CSS. An icon th
 
 Thinking: who peeps does not appear all at once. First a paw, then the other, then ears and eyes: 0.1, 0.16, 0.34 s. It never shows more than half of its face, or it stands there and peeps no more. Pressed, it ducks: ears flat 22, eyes narrow. After the click it hops, because its message is on its way. It hides behind the button: the page lays the button over it, and all of the cat lies below that edge at rest.
 
-`bonekit new kirim --from button`, redrawn, then:
+`bonekit new kirim --from button` has `body`, `eyes`, `pupils` and a paw. Draw first, in the same place: `head` instead of `body`, and `ear`. Then its sections are replaced by these; the button's upper edge is at y = 72:
+
+```svg
+<g id="ear"><path class="skin" d="M32 44 L42 14 L56 40Z"/></g>
+<g id="head"><path class="skin" d="M28 60 A32 30 0 0 1 92 60 V126 H28Z"/></g>
+```
 
 ```toml
+[parts]
+ear_l = { at = [44, 38], art = "ear", on = "head" }
+ear_r = { at = [76, 38], art = "ear", shift = [32, 0], on = "head" }
+head = { at = [60, 126] }
+eyes = { at = [60, 56], on = "head" }
+pupils = { at = [60, 56], on = "eyes" }
+paw_l = { at = [23, 74], art = "paw" }
+
 [idle]
 "head.pos" = [0, 62]
 "head.scale" = [0, 0]
@@ -39,9 +52,17 @@ ear_l = -22
 
 [on]
 click = "sent"
+
+[clip.sent]
+length = 1.0
+"head.scale" = [[0.0, [1, 1]], [0.1, [1.08, 0.9]], [0.28, [0.93, 1.1], 0.5], [0.6, [1.08, 0.92], -1.8], [0.8, [1, 1], -1.8], [1.0, [1, 1]]]
+"head.pos" = [[0.0, [0, 24]], [0.1, [0, 30]], [0.34, [0, -16], 0.5], [0.58, [0, 14], 1.8], [0.76, [0, 4], -1.8], [1.0, [0, 7], -1.8]]
+"paw_l.scale" = [1, 1]
+"paw_l.pos" = [[0.0, [0, 0]], [0.1, [0, 14]], [0.6, [0, 14]], [0.74, [0, 0], -1.8], [1.0, [0, 0]]]
+ear_l = [[0.0, -22], [0.34, 14, 0.5], [0.58, -14], [0.8, 4, -1.8], [1.0, 0]]
 ```
 
-The click plays the clip `sent`: down 6, up 46 in 0.24 s, land, settle, 1 s in all. `[follow]` lets the pupils look at the pointer: `"pupils.pos" = { most = [3.5, 2.5], delay = 0.05 }`.
+After the click it hops: down 6, up 46 in 0.24 s, land, settle. `[follow]` lets the pupils look at the pointer: `"pupils.pos" = { most = [3.5, 2.5], delay = 0.05 }`.
 
 ## Look
 

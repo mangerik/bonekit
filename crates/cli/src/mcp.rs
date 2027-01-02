@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::look::Order;
-use crate::{FINISHED, Report, bytes, compile, film, guide, looked};
+use crate::{FINISHED, FINISHED_SMALL, Report, bytes, compile, film, guide, is_small, looked};
 
 /// Has no handshake: every request says which revision it speaks.
 const MODERN: &str = "2026-07-28";
@@ -354,7 +354,12 @@ impl Server {
             topic: Option<String>,
         }
         let ask: Ask = read(given)?;
-        let mut text = guide::guide(ask.topic.as_deref()).ok_or(guide::NO_SUCH_TOPIC)?;
+        let topic = ask.topic.as_deref();
+        let own = is_small()
+            .then(|| guide::for_a_small_model(topic))
+            .flatten();
+        let text = own.or_else(|| guide::guide(topic));
+        let mut text = text.ok_or(guide::NO_SUCH_TOPIC)?;
         // An agent that goes to its topic at once has not read how to look at its own picture.
         if !self.told.replace(true) && ask.topic.is_some() {
             let way = guide::guide(None).unwrap_or_default();
@@ -656,11 +661,12 @@ fn shown(text: &str, png: &[u8]) -> Value {
 /// What sends an agent on that would stop too early.
 fn unfinished(report: &Report) -> Option<String> {
     let count = &report.drawn.first()?.count;
-    let thin = count.shapes < FINISHED.shapes || count.colours < FINISHED.colours;
+    let wanted = if is_small() { FINISHED_SMALL } else { FINISHED };
+    let thin = count.shapes < wanted.shapes || count.colours < wanted.colours;
     thin.then(|| {
         format!(
-            "This new character is not finished: it has {} shapes and {} colours, and a finished one seldom has fewer than {} and {}. Go on as guide says with the topic character, the face first, two or three parts at a time. Stop here only if the person asked for a simple one",
-            count.shapes, count.colours, FINISHED.shapes, FINISHED.colours
+            "This new character is not finished: it has {} shapes and {} colours, and a finished one has at least {} and {}. Go on as guide says with the topic character, the face first, two or three parts at a time. Stop here only if the person asked for a simple one",
+            count.shapes, count.colours, wanted.shapes, wanted.colours
         )
     })
 }

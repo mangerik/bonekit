@@ -509,7 +509,11 @@ fn run(model: &str, purpose: &str, cap: u64, read: &[&str]) -> Result<(), Value>
     let steady = chosen.as_ref().is_some_and(is_claude);
     let start =
         chosen.map(|model| agent.start(settings(&model, &address, &secret), place.port(), read));
-    let start = start.transpose().map_err(|_| no_place())?;
+    let mut start = start.transpose().map_err(|_| no_place())?;
+    if let Some(start) = start.as_mut().filter(|_| !steady) {
+        // The editor hands it on to the tools of Bonekit, which ask less of a small model.
+        start["environment"]["BONEKIT_SMALL_MODEL"] = "1".into();
+    }
     let run_id = run_id();
     let cannot = |_| {
         fail(

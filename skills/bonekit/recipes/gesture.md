@@ -25,7 +25,7 @@ What hangs follows 0.08 s later with the **opposite** sign: arm up, leaf -14, th
 
 ## Worked example: a leaf creature that waves
 
-Thinking: it has thin arms and no neck. The ready wave lifted the hand only to the cheek, where it cannot be seen against the body, and the feet tipped over along with the trunk. So: hand above the head, next to it. The trunk bends above hips that stay. It is glad to see you, so the eyes laugh while the hand is up, and not before.
+Thinking: it has thin arms and no neck. The ready wave lifts the hand of such a body only to the cheek, where nobody sees it, and the feet tip over along with the trunk. So: hand above the head, next to it. The trunk bends above hips that stay. It is glad to see you, so the eyes laugh while the hand is up, and not before.
 
 ```toml
 [clip.wave]
