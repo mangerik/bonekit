@@ -42,20 +42,30 @@ fn named(what: &str, number: usize) -> [String; 2] {
     [("character", "toml"), ("drawing", "svg")].map(|(a, b)| format!("{a}.{what}{more}.{b}"))
 }
 
+/// What the files said when that was changed, so that whatever else came to them since is not written over.
+fn base(number: usize) -> [String; 2] {
+    named("base", number)
+}
+
+/// All that the editor at this place puts beside the files.
+fn own_files(number: usize) -> impl Iterator<Item = String> {
+    [left_over, before, base]
+        .into_iter()
+        .flat_map(move |f| f(number))
+}
+
 /// The places of the editors that have left such files in this folder, or have them there now.
 fn have_left(folder: &Path) -> BTreeSet<usize> {
     let all = std::fs::read_dir(folder).into_iter().flatten().flatten();
     let number = |name: &str| {
-        let (_, rest) = name
-            .split_once(".unsaved")
-            .or_else(|| name.split_once(".before"))?;
+        let mut kinds = [".unsaved", ".before", ".base"].into_iter();
+        let (_, rest) = kinds.find_map(|kind| name.split_once(kind))?;
         let (more, _) = rest.split_once('.')?;
         let number = match more.strip_prefix('-') {
             Some(n) => n.parse::<usize>().ok()?.checked_sub(1)?,
             None => 0,
         };
-        let mut own = left_over(number).into_iter().chain(before(number));
-        own.any(|own| own == name).then_some(number)
+        own_files(number).any(|own| own == name).then_some(number)
     };
     all.filter_map(|e| number(&e.file_name().to_string_lossy()))
         .collect()
@@ -194,14 +204,30 @@ enum Origin {
     File,
 }
 
-/// Two versions, and the person says which one goes on.
+/// Two versions of each file that is in question, and the person says which one goes on.
 #[derive(Default)]
 pub struct Clash {
-    /// What is on the disk, of those that are in question.
-    pub files: [Option<String>; 2],
-    /// What both have changed, if it was saved here while an agent was at work.
-    pub about: Option<String>,
+    pub files: [Option<watched::Sides>; 2],
 }
+
+impl Clash {
+    /// What only one of the two versions can have, in a few words. Everything else is in both.
+    pub fn about(&self) -> String {
+        let all = self.files.iter().flatten().filter(|s| !s.names.is_empty());
+        let all: Vec<String> = all.map(|s| watched::few(&s.names)).collect();
+        all.join(", ")
+    }
+
+    /// Whether an agent has changed what was saved here while it worked.
+    pub fn is_about_saved(&self) -> bool {
+        self.files.iter().flatten().any(|s| s.saved)
+    }
+}
+
+/// Why a save waits, and what ends that.
+const WAITS: &str = "Not saved until the agent in another window is done. Your changes are saved by themselves after that. If that window asks you something, answer there";
+/// The agent is done, and has left a drawing that nobody can join with.
+const UNREADABLE: &str = "Not saved, because drawing.svg was changed and cannot be read. Save once more to write yours over it";
 
 /// A build that waits for the compiler.
 struct Built {
@@ -229,6 +255,9 @@ pub struct Document {
     /// The text as it is on the disk.
     saved: String,
     saved_drawing: String,
+    /// A drawing on the disk that could not be read, and the last one before it that could. What is drawn here was made
+    /// from that one.
+    unreadable: Option<[String; 2]>,
     /// The drawing as it was when it was opened.
     first_drawing: String,
     past: Vec<Step>,
@@ -272,6 +301,10 @@ pub struct Document {
     agent_knows: Option<[String; 2]>,
     /// How many steps there were when the last one gave parts an id for a request.
     named: Option<usize>,
+    /// Says so to the other windows, until it is done and the person has answered what came of it.
+    at_work: Option<settings::Holds>,
+    /// The person has saved while an agent is at work in another window, and it is done when that is.
+    waits: bool,
     /// The hand has reached for a part that the agent has.
     pub refused: bool,
     /// The shapes of the drawing as it is on the stage, once somebody has asked for them.
@@ -347,7 +380,7 @@ fn forget(draft: &Path, number: usize) {
     if !settings::is_draft(draft) {
         return;
     }
-    for name in left_over(number).iter().chain(&before(number)) {
+    for name in own_files(number) {
         let _ = std::fs::remove_file(draft.join(name));
     }
     if have_left(draft).is_empty() && !settings::is_open(draft, Some(number)) {
@@ -426,6 +459,7 @@ impl Document {
             revision: 0,
             saved: String::new(),
             saved_drawing: String::new(),
+            unreadable: None,
             first_drawing: String::new(),
             past: vec![],
             future: vec![],
@@ -451,6 +485,8 @@ impl Document {
             watched: None,
             told: None,
             agent_knows: None,
+            at_work: None,
+            waits: false,
             refused: false,
             named: None,
             scene: None,
@@ -499,19 +535,38 @@ impl Document {
     /// The person has said that unsaved changes are not wanted.
     pub fn throw_away(&mut self) {
         let number = self.place.number;
-        let files = left_over(number).into_iter().chain(before(number));
-        let files = files.map(|name| (self.path.join(name), None)).collect();
+        let files = own_files(number)
+            .map(|name| (self.path.join(name), None))
+            .collect();
         self.aside.write(files);
         self.aside.finish();
         self.forget_draft();
     }
 
-    /// What differs from the disk with its text, and what does not without one.
+    /// What differs from the disk with its text, and with what it was made of. What does not differ without one.
     fn to_put_aside(&self) -> Files {
-        let texts = [&self.text, &self.drawing].into_iter().zip(self.on_disk());
-        let texts = texts.map(|(text, saved)| (text != saved).then(|| text.clone()));
-        let files = left_over(self.place.number).map(|name| self.path.join(name));
-        files.into_iter().zip(texts).collect()
+        let mut texts = [&self.text, &self.drawing];
+        for (text, sides) in texts
+            .iter_mut()
+            .zip(self.clash.iter().flat_map(|c| &c.files))
+        {
+            // With what came meanwhile and is not in question.
+            if let Some(sides) = sides.as_ref().filter(|s| s.saved) {
+                *text = &sides.mine;
+            }
+        }
+        let number = self.place.number;
+        let names = left_over(number).into_iter().zip(base(number));
+        let from = [&self.saved, self.drawn_from()];
+        let all = names.zip(texts.into_iter().zip(self.on_disk().into_iter().zip(from)));
+        let all = all.flat_map(|((new, old), (text, (saved, from)))| {
+            let put = |name: String, text: &String| {
+                (self.path.join(name), (text != saved).then(|| text.clone()))
+            };
+            let was = (self.path.join(old), (text != saved).then(|| from.clone()));
+            [was, put(new, text)]
+        });
+        all.collect()
     }
 
     /// Writes unsaved work beside the files a moment after the last change, and while somebody goes on without a rest
@@ -550,19 +605,31 @@ impl Document {
             self.notice = Some("The editor closed while the AI was at work. This is your drawing without its half work, and nothing is saved yet".into());
             return;
         }
-        let [text, drawing] = left_over(self.place.number)
-            .map(|name| std::fs::read_to_string(self.path.join(name)).ok());
+        let read = |name| std::fs::read_to_string(self.path.join(name)).ok();
+        let [text, drawing] = left_over(self.place.number).map(read);
+        let [old_text, old_drawing] = base(self.place.number).map(read);
         self.aside.lies = text.is_some() || drawing.is_some();
         let before = self.revision;
         if let Some(drawing) = drawing {
             self.draw(drawing);
             self.end_gesture();
+            // The file may be another one since, such as from an agent that went on in another window.
+            if let Some(old) = old_drawing.filter(|old| *old != self.saved_drawing) {
+                let now = std::mem::replace(&mut self.saved_drawing, old);
+                self.take_drawing(now, false);
+            }
         }
         if let Some(text) = text {
             self.edit(text);
+            if let Some(old) = old_text.filter(|old| *old != self.saved) {
+                let now = std::mem::replace(&mut self.saved, old);
+                self.take_text(now);
+            }
         }
         if self.revision != before {
-            self.notice = Some("These changes were not saved last time".into());
+            let more = self.notice.take().map(|n| format!(". {n}"));
+            let more = more.unwrap_or_default();
+            self.notice = Some(format!("These changes were not saved last time{more}"));
         }
     }
 
@@ -579,8 +646,7 @@ impl Document {
             let Some(_held) = settings::hold_place(&self.path, other) else {
                 continue;
             };
-            let names = |n| left_over(n).into_iter().chain(before(n));
-            for (from, to) in names(other).zip(names(mine)) {
+            for (from, to) in own_files(other).zip(own_files(mine)) {
                 let _ = std::fs::rename(self.path.join(from), self.path.join(to));
             }
             return;
@@ -666,19 +732,23 @@ impl Document {
             self.take_drawing(drawing, first);
         }
         let text = match text == self.saved {
-            true => None,
+            true => {
+                // It is as it was before the question, so there is nothing to choose.
+                let asks = self.clash.as_ref().and_then(|c| c.files[0].as_ref());
+                if asks.is_some_and(|sides| !sides.saved) {
+                    self.asks_no_more(0);
+                }
+                None
+            }
             false => self.with_saved(0, text),
         };
-        let text = text.unwrap_or_else(|| self.saved.clone());
-        if text != self.saved && self.text != self.saved && text != self.text {
-            self.clash.get_or_insert_default().files[0] = Some(text);
-        } else if text != self.saved {
-            self.saved = text.clone();
-            match first {
-                true => self.text = text,
-                // Undo also takes back what came from outside.
-                false => self.change(text),
+        match text {
+            Some(text) if first => {
+                self.saved.clone_from(&text);
+                self.text = text;
             }
+            Some(text) => self.take_text(text),
+            None => {}
         }
         if !first {
             self.tell(before);
@@ -689,9 +759,41 @@ impl Document {
         self.compile();
     }
 
+    /// character.toml on the disk is another one. What was changed here and not saved stays, entry by entry, and where
+    /// both have changed the same the person is asked.
+    fn take_text(&mut self, theirs: String) {
+        let joined = match self.text == self.saved || self.text == theirs {
+            true => Ok(theirs.clone()),
+            false => watched::beside(&self.saved, &self.text, &theirs),
+        };
+        match joined {
+            Ok(text) => {
+                self.asks_no_more(0);
+                self.saved = theirs;
+                // Undo also takes back what came from outside.
+                if text != self.text {
+                    // What it says about the drawing is still true.
+                    let notice = self.notice.take();
+                    self.change(text);
+                    self.notice = notice;
+                }
+            }
+            Err(sides) => self.clash.get_or_insert_default().files[0] = Some(*sides),
+        }
+    }
+
+    /// The question about this file is gone.
+    fn asks_no_more(&mut self, i: usize) {
+        if let Some(clash) = &mut self.clash {
+            clash.files[i] = None;
+        }
+        self.clash.take_if(|c| c.files.iter().all(Option::is_none));
+    }
+
     /// The drawing on the disk is another one. What the hand has changed and not saved stays, shape by shape.
     fn take_drawing(&mut self, theirs: String, first: bool) {
-        let base = std::mem::replace(&mut self.saved_drawing, theirs.clone());
+        let base = self.drawn_from().clone();
+        let before = std::mem::replace(&mut self.saved_drawing, theirs.clone());
         if first {
             self.drawing = theirs;
             return;
@@ -701,9 +803,13 @@ impl Document {
                 self.kept_mine(&kept);
                 new
             }
-            None if self.drawing == base => theirs,
+            None if self.drawing == before => {
+                self.unreadable = Some([theirs.clone(), base]);
+                theirs
+            }
             // Cannot be read, so there is nothing to join. It stays on the disk until the next save.
             None => {
+                self.unreadable = Some([theirs, base]);
                 self.notice =
                     Some("drawing.svg was changed and cannot be read. Yours is still here".into());
                 return;
@@ -713,6 +819,19 @@ impl Document {
         self.end_gesture();
         self.redraw(new);
         self.notice = notice;
+    }
+
+    /// Whether the drawing on the disk could not be read.
+    fn is_unreadable(&self) -> bool {
+        matches!(&self.unreadable, Some([now, _]) if *now == self.saved_drawing)
+    }
+
+    /// The last drawing on the disk that could be read.
+    fn drawn_from(&self) -> &String {
+        match &self.unreadable {
+            Some([_, last]) if self.is_unreadable() => last,
+            _ => &self.saved_drawing,
+        }
     }
 
     /// Both sides have changed the same shapes, and those of the hand are kept.
@@ -811,6 +930,9 @@ impl Document {
 
     /// Writes both files, for taking back what an agent has done. The text before it is one step to undo.
     pub fn restore(&mut self, files: &[String; 2]) -> Result<(), String> {
+        if settings::is_worked_on(&self.path, self.place.number) {
+            return Err("An agent works on this character in another window, so nothing was changed. Press it once more when that agent is done".into());
+        }
         let was = self.on_disk().map(String::clone);
         for (i, text) in files.iter().enumerate().rev() {
             self.write(i, text)?;
@@ -1102,10 +1224,15 @@ impl Document {
         let place = settings::hold_folder(&folder);
         let old_place = std::mem::replace(&mut self.place, place);
         let old = std::mem::replace(&mut self.path, folder);
+        let old_work = self.at_work.take();
+        if old_work.is_some() {
+            self.says_it_works();
+        }
         let saved = [&mut self.saved, &mut self.saved_drawing].map(std::mem::take);
         self.write_down();
         if self.saved_drawing != self.drawing {
             // It stays where it was, with everything in it.
+            self.at_work = old_work;
             self.place = old_place;
             let new = std::mem::replace(&mut self.path, old);
             [self.saved, self.saved_drawing] = saved;
@@ -1134,21 +1261,53 @@ impl Document {
         }
         // Another editor or program may have saved since the last look, and a window in the background looks seldom.
         self.end_gesture();
-        self.notice = None;
+        let waited = self.waits;
+        // Whose shape stayed was said while it waited, and maybe nobody has looked.
+        let stayed = self.notice.take();
+        let stayed = stayed.filter(|n| waited && n.starts_with("You changed"));
         self.failed = None;
+        // The agent there may have read the files already, and would write over what comes now.
+        self.waits = self.unsaved() && settings::is_worked_on(&self.path, self.place.number);
+        if self.waits {
+            return;
+        }
         let old = self.saved_drawing.clone();
         self.look_now();
+        if waited && self.is_being_filled() {
+            self.waits = true;
+            return;
+        }
         let cannot = self.saved_drawing != old && Scene::read(&self.saved_drawing, None).is_err();
         if self.clash.is_some() || cannot {
             // The person decides first.
+            self.waits = waited;
             self.failed = self.notice.clone().filter(|_| cannot);
             return;
         }
-        let told = self.notice.take();
+        let told = self.notice.take().or(stayed);
         self.write_down();
         if let (Some(told), Some("Saved")) = (told, self.notice.as_deref()) {
             self.notice = Some(format!("Saved. {told}"));
         }
+    }
+
+    /// From now on the other windows with this character wait with what the person saves there.
+    fn says_it_works(&mut self) {
+        // The old one goes first, because both may be the same file.
+        self.at_work = None;
+        self.at_work = Some(settings::hold_work(&self.path, self.place.number));
+    }
+
+    /// Why what the person has saved here is not on the disk yet.
+    pub fn why_it_waits(&self) -> Option<&'static str> {
+        if !self.waits || !self.unsaved() || self.clash.is_some() {
+            return None;
+        }
+        let done = || !settings::is_worked_on(&self.path, self.place.number);
+        Some(match self.is_unreadable() && done() {
+            true => UNREADABLE,
+            false => WAITS,
+        })
     }
 
     fn write_down(&mut self) {
@@ -1234,6 +1393,14 @@ impl Document {
             }
         }
         self.put_aside();
+        if !self.is_lent() && !self.is_watched() && self.clash.is_none() {
+            self.at_work = None;
+        }
+        // Only the person writes over what cannot be read.
+        let may = self.waits && !self.gesture && !self.is_unreadable();
+        if may && !settings::is_worked_on(&self.path, self.place.number) {
+            self.save();
+        }
         if self.looked.elapsed() >= LOOK_AGAIN {
             self.looked = Instant::now();
             let now = self.stamps();

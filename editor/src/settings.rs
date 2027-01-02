@@ -283,10 +283,35 @@ pub fn hold_folder(path: &Path) -> Place {
 
 /// Whether an editor has this folder open, other than the one at this place.
 pub fn is_open(path: &Path, but: Option<usize>) -> bool {
+    other_places(path, but).any(|number| hold_place(path, number).is_none())
+}
+
+/// The places that an editor has had at this folder at some time, without this one.
+fn other_places(path: &Path, but: Option<usize>) -> impl Iterator<Item = usize> {
     // The first free place is taken each time, so the files have no gap.
     let known = (0..).take_while(|n| lock_of(path, *n).is_some_and(|file| file.exists()));
-    let mut others = known.filter(|n| Some(*n) != but);
-    others.any(|number| hold_place(path, number).is_none())
+    known.filter(move |n| Some(*n) != but)
+}
+
+/// The second lock of an editor at a folder, which it has while an agent works on the files there.
+fn work_of(path: &Path, number: usize) -> Option<PathBuf> {
+    lock_of(path, number).map(|file| file.with_extension("works"))
+}
+
+/// Says to the other editors at this folder that an agent works on it, for as long as this lives.
+pub fn hold_work(path: &Path, number: usize) -> Holds {
+    let file = work_of(path, number).and_then(|file| File::create(file).ok());
+    // Another editor that only looks has it for a moment.
+    Holds(file.filter(|f| f.lock().is_ok()))
+}
+
+/// Whether an agent works on this folder in another editor than the one at this place.
+pub fn is_worked_on(path: &Path, but: usize) -> bool {
+    other_places(path, Some(but)).any(|number| {
+        let file = work_of(path, number).and_then(|file| File::open(file).ok());
+        // The lock goes with the file at the end of this.
+        file.is_some_and(|f| matches!(f.try_lock(), Err(TryLockError::WouldBlock)))
+    })
 }
 
 /// The characters that were open when the editor ended, in the order of their tabs, and which of them was in view.

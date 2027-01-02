@@ -108,6 +108,17 @@ fn change(window: &mut Window) {
     window.settle();
 }
 
+/// What another program writes that has put the same joint somewhere else.
+fn with_another_head(text: &str) -> String {
+    let at = text.find("\nhead = [").unwrap() + 1;
+    let end = at + text[at..].find('\n').unwrap();
+    format!(
+        "{}head = [\"neck\", [400, 200]]{}",
+        &text[..at],
+        &text[end..]
+    )
+}
+
 fn ask_to_close_the_window(window: &mut Window) {
     let input = window.harness.input_mut();
     let events = &mut input.viewports.entry(ViewportId::ROOT).or_default().events;
@@ -417,7 +428,7 @@ fn escape_goes_back_from_every_question_that_has_a_way_back() {
     window.key(Key::Escape);
     // Here one of both would be lost, so the person has to say which.
     let file = home.join("kirana/character.toml");
-    let other = data(&home.join("kirana")).replace("size = ", "size  = ");
+    let other = with_another_head(&data(&home.join("kirana")));
     std::fs::write(file, other).unwrap();
     wait_for(&mut window, "Two versions of character.toml");
     window.key(Key::Escape);
@@ -516,7 +527,7 @@ fn a_save_that_cannot_be_done_keeps_the_window() {
     window.press("oren");
     ask_to_close_the_window(&mut window);
     // Another program writes while the question stands there.
-    let other = data(&home.join("kirana")).replace("size = ", "size  = ");
+    let other = with_another_head(&data(&home.join("kirana")));
     std::fs::write(home.join("kirana/character.toml"), &other).unwrap();
     window.press("Save");
     assert_eq!(name(&window).unwrap(), "kirana");

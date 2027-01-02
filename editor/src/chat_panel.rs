@@ -1853,12 +1853,12 @@ fn changed(
     let first = ["Keep", "Take back", "Let it finish"];
     let first = if unfinished { &first[1..] } else { &first[..2] };
     let first = first.iter().map(|n| look::button_width(&p, n, false) + 6.0);
-    // Where it has no room beside the others it stands below them.
+    // Where it has no room beside the others it stands below them, and stays there as the shorter *Now*.
     let below = c.state == State::Open
         && !refused
         && !same
         && made.is_none()
-        && first.sum::<f32>() + look::button_width(&p, look, true) > inner;
+        && first.sum::<f32>() + look::button_width(&p, "Before", true) > inner;
     let buttons = buttons + if below { look::BUTTON + 6.0 } else { 0.0 };
     let size = vec2(wide, 10.0 + 22.0 + 6.0 + high + life + more + buttons + PAD);
     let (card, response) = ui.allocate_exact_size(size, Sense::hover());

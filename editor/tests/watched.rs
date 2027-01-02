@@ -238,12 +238,13 @@ fn a_changed_part_stays_or_the_person_is_asked() {
     let mut test = Test::open("part");
     let [text, drawing] = test.read.clone();
     let mine = test.moves_the_head();
+    let first = mine.clone();
     assert_ne!(mine[0], text);
     // The agent has an older file, and has not touched the head.
     test.writes([&longer(&text), &drawing]);
     assert_eq!(test.disk()[0], longer(&mine[0]));
     assert_eq!(test.disk(), test.here());
-    assert!(!test.asks() && test.said("Yours is kept: [bones] head") > 0);
+    assert!(!test.asks() && test.said("Yours is kept: the joint head") > 0);
     // Now it has moved the head as well.
     let mine = test.here();
     let at = text.find("\nhead = [").unwrap();
@@ -251,15 +252,17 @@ fn a_changed_part_stays_or_the_person_is_asked() {
     let head = "\nhead = [\"neck\", [400, 200]]";
     let theirs = format!("{}{head}{}", &text[..at], &text[end..]);
     test.writes([&theirs, &drawing]);
-    assert!(test.asks() && test.said("[bones] head") > 0);
+    assert!(test.asks() && test.said("the joint head") > 0);
     assert_eq!(test.here(), mine);
     test.window.picture("watched-asks");
     test.window.press("Keep mine");
     test.window.settle();
+    // Only the head is as the person has it. The attack is as the agent has it now, which is no longer than before.
+    let mine = first;
     assert_eq!([test.here(), test.disk()], [mine.clone(), mine.clone()]);
     // And once more, for the other answer.
     test.writes([&theirs, &drawing]);
-    test.window.press("Take the file");
+    test.window.press("Take the agent's");
     test.window.settle();
     assert_eq!(test.here()[0], theirs);
     assert_eq!(test.disk(), test.here());
@@ -300,7 +303,115 @@ fn a_shape_that_was_changed_and_saved_stays_too() {
     test.window.picture("watched-asks-drawing");
     test.window.press("Keep mine");
     test.window.settle();
-    assert_eq!(test.disk(), now);
+    // The rectangle is the one of the person, and the dot has gone as the agent has it now.
+    let kept = test.disk();
+    assert!(kept[1].contains(own) && !kept[1].contains(dot.trim()));
+    assert_eq!(kept, test.here());
+    test.gone();
+}
+
+/// The person moves the head by one in another window with the same character, and saves.
+fn moves_the_head_in(window: &mut Window) -> String {
+    window.press("Joints");
+    window.press("head");
+    window.key(Key::ArrowUp);
+    window.command(Modifiers::COMMAND, Key::S);
+    window.settle();
+    window.text()
+}
+
+/// Both windows have looked at the files.
+fn both_look(test: &mut Test, second: &mut Window) {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(900) {
+        std::thread::sleep(Duration::from_millis(20));
+        test.window.run(1);
+        second.run(1);
+    }
+}
+
+/// An agent works in the first window. What is saved in the second one waits, and that window says why.
+#[test]
+fn a_save_in_a_second_window_waits_until_the_agent_is_done() {
+    let mut test = Test::open("two-wait");
+    let [text, drawing] = test.read.clone();
+    let mut second = Window::open(Some(test.folder.clone()));
+    second.press("Chat");
+    let mine = moves_the_head_in(&mut second);
+    assert!(mine != text && test.disk()[0] == text);
+    let waits = |w: &Window| {
+        let why = "Not saved until the agent in another window is done";
+        w.harness.query_all_by_label_contains(why).count() > 0
+    };
+    assert!(waits(&second));
+    second.picture("watched-second-window");
+    test.writes([&longer(&text), &drawing]);
+    both_look(&mut test, &mut second);
+    assert!(waits(&second) && test.disk()[0] == longer(&text));
+    let both = longer(&mine);
+    assert_eq!(second.text(), both);
+    test.ends();
+    both_look(&mut test, &mut second);
+    assert_eq!(test.disk()[0], both);
+    assert_eq!([&test.here()[0], &second.text()], [&both; 2]);
+    assert!(!test.asks() && !waits(&second));
+    drop(second);
+    test.gone();
+}
+
+/// Both have moved the same joint, so the second window asks when it is its turn.
+#[test]
+fn a_save_that_waited_asks_where_the_agent_has_changed_the_same() {
+    for answer in ["Keep mine", "Take the file"] {
+        let mut test = Test::open("two-ask");
+        let [text, drawing] = test.read.clone();
+        let mut second = Window::open(Some(test.folder.clone()));
+        let mine = moves_the_head_in(&mut second);
+        let at = text.find("\nhead = [").unwrap();
+        let end = at + 1 + text[at + 1..].find('\n').unwrap();
+        let head = "\nhead = [\"neck\", [400, 200]]";
+        let theirs = longer(&format!("{}{head}{}", &text[..at], &text[end..]));
+        test.writes([&theirs, &drawing]);
+        test.ends();
+        both_look(&mut test, &mut second);
+        assert!(!test.asks());
+        second.picture("watched-second-asks");
+        second.press(answer);
+        second.settle();
+        both_look(&mut test, &mut second);
+        let goes_on = match answer {
+            "Keep mine" => longer(&mine),
+            _ => theirs,
+        };
+        let all = [&test.disk()[0], &test.here()[0], &second.text()];
+        assert_eq!(all, [&goes_on; 3], "{answer}");
+        drop(second);
+        test.gone();
+    }
+}
+
+/// The first window has a change that is not saved yet, and saves after the second one.
+#[test]
+fn both_windows_save_by_hand_and_nothing_is_lost() {
+    let mut test = Test::open("two-by-hand");
+    test.ends();
+    let mut second = Window::open(Some(test.folder.clone()));
+    test.window.press("Joints");
+    test.window.press("chest");
+    test.window.key(Key::ArrowUp);
+    let head = moves_the_head_in(&mut second);
+    test.window.command(Modifiers::COMMAND, Key::S);
+    test.window.settle();
+    both_look(&mut test, &mut second);
+    let line = |text: &str, joint: &str| {
+        let own = |l: &&str| l.starts_with(&format!("{joint} = ["));
+        text.lines().find(own).unwrap().to_string()
+    };
+    let now = test.disk()[0].clone();
+    assert_eq!(line(&now, "head"), line(&head, "head"));
+    assert_ne!(line(&now, "chest"), line(&head, "chest"));
+    assert_eq!([&test.here()[0], &second.text()], [&now; 2]);
+    drop(second);
     test.gone();
 }
 
@@ -383,7 +494,7 @@ fn what_was_saved_last_counts() {
             [test.disk(), test.here()].map(|t| t[0].clone()),
             [longer(&mine), longer(&mine)]
         );
-        assert!(!test.asks() && test.said("Yours is kept: [bones] head") > 0);
+        assert!(!test.asks() && test.said("Yours is kept: the joint head") > 0);
     }
     // A movement that was added and taken out again does not come back.
     let nod = test.adds_a_nod();
@@ -449,7 +560,7 @@ fn taking_the_file_and_then_back_leaves_what_the_person_has_saved() {
     assert!(theirs.contains(head) && theirs != text);
     test.writes([&theirs, &drawing]);
     assert!(test.asks());
-    test.window.press("Take the file");
+    test.window.press("Take the agent's");
     test.window.settle();
     assert_eq!(test.disk()[0], theirs);
     // And something more, after the answer.

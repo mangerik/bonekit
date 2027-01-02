@@ -308,6 +308,11 @@ pub fn not_saved(ui: &mut Ui, r: Rect, why: &str) -> Option<bool> {
     line(ui, r, &says, &["Try again", "Dismiss"]).map(|answer| answer == "Try again")
 }
 
+/// Why a save waits, and what ends that.
+pub fn waits(ui: &mut Ui, r: Rect, why: &str) {
+    line(ui, r, why, &[]);
+}
+
 /// A quiet line below the tabs, and the answer to it. The last one is the quiet one.
 fn line(ui: &mut Ui, r: Rect, says: &str, answers: &[&'static str]) -> Option<&'static str> {
     let mut inside = ui.new_child(UiBuilder::new().max_rect(r).id_salt(says));

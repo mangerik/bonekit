@@ -566,8 +566,15 @@ fn never_loses_a_change_without_asking() {
     window.picture("question-close");
     window.press("Go back");
     assert_eq!(window.text(), mine);
-    // Another program saves in between.
-    let other = text.replace("size = ", "size  = ");
+    // Another program saves in between, with the same joint somewhere else.
+    let at = text.find("\nhead = [").unwrap() + 1;
+    let end = at + text[at..].find('\n').unwrap();
+    let other = format!(
+        "{}head = [\"neck\", [400, 200]]{}",
+        &text[..at],
+        &text[end..]
+    );
+    let other = other.replace("size = ", "size  = ");
     std::fs::write(&file, &other).unwrap();
     let start = Instant::now();
     while window.harness.state().document().unwrap().clash.is_none() {

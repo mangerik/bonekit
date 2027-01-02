@@ -27,7 +27,7 @@ use crate::chat::{Chat, Message, State};
 use crate::chat_panel::{self, Go, View};
 use crate::clicks;
 use crate::clips::{self, Moves};
-use crate::document::{Document, Finished};
+use crate::document::{Clash, Document, Finished};
 use crate::draw::{BLANK, Draw};
 use crate::earth::{self, Soil};
 use crate::film;
@@ -1005,7 +1005,7 @@ impl App {
     /// The window without the row of tabs, and without a line below it.
     fn below_strip(&self, window: Rect) -> Rect {
         let line = match self.crash.is_some() || self.says_slow == Some(true) {
-            _ if self.not_saved().is_some() => FAILED,
+            _ if self.not_saved().or(self.waits()).is_some() => FAILED,
             true => NOTICE,
             false => 0.0,
         };
@@ -1017,6 +1017,11 @@ impl App {
         let document = self.tab.document.as_ref()?;
         let waits = document.unsaved() || document.is_draft();
         document.failed.as_deref().filter(|_| waits)
+    }
+
+    /// Why a save waits.
+    fn waits(&self) -> Option<&'static str> {
+        self.tab.document.as_ref()?.why_it_waits()
     }
 
     /// Where everything stands. The line between two regions belongs to one of them.
@@ -3554,16 +3559,21 @@ impl App {
                 Some([false, true]) => "Two versions of drawing.svg",
                 _ => "Two versions of character.toml",
             };
-            let why = match clash.and_then(|c| c.about.as_ref()) {
-                Some(about) => {
-                    format!("An agent has changed what you saved while it worked: {about}.")
-                }
-                None => "Another program saved the file while you changed it here.".into(),
+            let about = clash.map(Clash::about).unwrap_or_default();
+            let (why, take) = match clash.is_some_and(Clash::is_about_saved) {
+                true => (
+                    "An agent has changed what you saved while it worked",
+                    "Take the agent's",
+                ),
+                false => (
+                    "Another program saved the file while you changed the same here",
+                    "Take the file",
+                ),
             };
             let text = format!(
-                "{why} Which one should go on? Undo brings the other one back if you take the file."
+                "{why}: {about}. Which one should go on? All other changes stay either way, and Undo brings yours back if you choose the other one."
             );
-            match ask(ui, whole, title, &text, &["Keep mine", "Take the file"]) {
+            match ask(ui, whole, title, &text, &["Keep mine", take]) {
                 Some(0) => document.settle_clash(true),
                 Some(_) => document.settle_clash(false),
                 None => {}
@@ -4123,6 +4133,9 @@ impl eframe::App for App {
             if answer == Some(true) {
                 self.save();
             }
+        } else if let Some(why) = self.waits() {
+            let line = Rect::from_min_max(strip.left_bottom(), whole.right_top());
+            report::waits(ui, line, why);
         } else if self.crash.is_some() {
             let line = Rect::from_min_max(strip.left_bottom(), whole.right_top());
             match report::after_a_crash(ui, line) {

@@ -124,6 +124,9 @@ impl Document {
     /// An agent begins to work in the folder, on these parts or on none in particular. Everything is saved by now. From
     /// now on nothing of the disk comes into the window, until `take_answer`.
     pub fn lend(&mut self, parts: Vec<String>) {
+        self.says_it_works();
+        // What another window has saved a moment ago is not its work.
+        self.look_now();
         let mut stands = vec![];
         if let Ok(scene) = self.scene() {
             for id in &parts {
