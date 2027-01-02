@@ -1,0 +1,33 @@
+name: Smoke test gate
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-gate.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  windows:
+    strategy: { fail-fast: false, matrix: { n: [1, 2] } }
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/gate.ps1 placed
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-gate-windows-${{ matrix.n }}", path: pictures, retention-days: 1 }
+  linux:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04], kind: [deb, tar.gz] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/gate-linux.sh ${{ matrix.kind }} placed
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-gate-${{ matrix.os }}-${{ matrix.kind }}", path: pictures, retention-days: 1 }
+# try new gate 1

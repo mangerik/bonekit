@@ -1,0 +1,36 @@
+name: Smoke test gate-old
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-gate-old.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+# Somebody may skip versions: the public alpha.23, alpha.22, alpha.21, alpha.20, alpha.19, alpha.18, alpha.17 and alpha.16 take the same files.
+jobs:
+  windows:
+    env: { FROM: "0.1.0-alpha.${{ matrix.v }}" }
+    strategy: { fail-fast: false, matrix: { v: [23, 22, 21, 20, 19, 18, 17, 16] } }
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/gate.ps1 placed
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-gate-old-windows-${{ matrix.v }}", path: pictures, retention-days: 1 }
+  linux:
+    env: { FROM: "0.1.0-alpha.${{ matrix.v }}" }
+    strategy: { fail-fast: false, matrix: { include: [{ v: 23, os: ubuntu-22.04, kind: deb }, { v: 23, os: ubuntu-24.04, kind: tar.gz }, { v: 22, os: ubuntu-22.04, kind: tar.gz }, { v: 22, os: ubuntu-24.04, kind: deb }, { v: 21, os: ubuntu-22.04, kind: deb }, { v: 21, os: ubuntu-24.04, kind: tar.gz }, { v: 20, os: ubuntu-22.04, kind: tar.gz }, { v: 20, os: ubuntu-24.04, kind: deb }, { v: 19, os: ubuntu-22.04, kind: deb }, { v: 19, os: ubuntu-24.04, kind: tar.gz }, { v: 18, os: ubuntu-22.04, kind: tar.gz }, { v: 18, os: ubuntu-24.04, kind: deb }, { v: 17, os: ubuntu-22.04, kind: deb }, { v: 17, os: ubuntu-24.04, kind: tar.gz }, { v: 16, os: ubuntu-22.04, kind: tar.gz }, { v: 16, os: ubuntu-24.04, kind: deb }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/gate-linux.sh ${{ matrix.kind }} placed
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-gate-old-${{ matrix.v }}-${{ matrix.os }}", path: pictures, retention-days: 1 }
+# try new gate 1

@@ -1,0 +1,36 @@
+name: Smoke test updatetxt
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-updatetxt.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  # bonekit-ai out of the public files of alpha.24 reads the update.txt for the files of alpha.25; and one built from its tag, with other addresses, fetches them.
+  reads:
+    strategy: { fail-fast: false, matrix: { include: [{ os: ubuntu-22.04, file: linux-x64.deb }, { os: ubuntu-22.04, file: linux-x64.tar.gz }, { os: windows-latest, file: windows-x64-setup.exe }, { os: macos-15-intel, file: macos-intel.dmg }, { os: macos-15, file: macos-arm64.dmg }, { os: macos-26, file: macos-arm64.dmg }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: |
+          f=bonekit-editor-${{ matrix.file }}; R=https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24
+          gh release download smoke-alpha25 -R "$GITHUB_REPOSITORY" -D in -p 'bonekit-*' -p update.txt -p SHA256SUMS; ls -l in
+          mkdir old16 scratch; curl -fsSL --retry 3 -o old16/$f $R/$f; curl -fsSL --retry 3 -o old16/SHA256SUMS $R/SHA256SUMS; python -c "import hashlib,sys; want=[l.split()[0] for l in open('old16/SHA256SUMS') if l.split()[1]=='$f'][0]; assert hashlib.sha256(open('old16/$f','rb').read()).hexdigest()==want; print('the public file of alpha.24', want)"
+          case $f in
+          *.dmg) mkdir i; hdiutil attach -nobrowse -readonly -mountpoint "$PWD/i" old16/$f >/dev/null; mkdir app; ditto "i/Bonekit Editor.app" "app/Bonekit Editor.app"; hdiutil detach "$PWD/i" >/dev/null; e="$PWD/app/Bonekit Editor.app/Contents/MacOS/bonekit-editor"; r="$PWD/app/Bonekit Editor.app/Contents/MacOS/bonekit-ai" ;;
+          *.exe) MSYS_NO_PATHCONV=1 old16/$f /S; for i in $(seq 60); do sleep 1; [ -e "$LOCALAPPDATA/Programs/Bonekit Editor/uninstall.exe" ] && break; done; sleep 5; e="$LOCALAPPDATA\\Programs\\Bonekit Editor\\bonekit-editor.exe"; r="$LOCALAPPDATA\\Programs\\Bonekit Editor\\bonekit-ai.exe" ;;
+          *.deb) sudo apt-get update -q >/dev/null; sudo apt-get install -qy ./old16/$f >/dev/null; e=/usr/lib/bonekit-editor/bonekit-editor; r=/usr/lib/bonekit-editor/bonekit-ai ;;
+          *) tar -xzf old16/$f; e=$PWD/bonekit-editor-linux-x64/bonekit-editor; r=$PWD/bonekit-editor-linux-x64/bonekit-ai ;;
+          esac
+          python smoke/updatetxt.py in/update.txt in "$r" "$PWD/scratch" $f
+          git fetch -q --depth 1 origin tag v0.1.0-alpha.24; git worktree add -q tag16 v0.1.0-alpha.24; cd tag16; export BONEKIT_UPDATE_FROM=http://127.0.0.1:28617/update.txt BONEKIT_UPDATE_RELEASES=http://127.0.0.1:28617/releases
+          cargo build --release --locked --manifest-path crates/ai/Cargo.toml --target-dir target/reader; cd ..; w=tag16/target/reader/release/bonekit-ai; [ "$RUNNER_OS" = Windows ] && w=$w.exe
+          python smoke/wire.py in/update.txt in/$f $w "$e"
+# try new gate 1
