@@ -5,7 +5,7 @@ use std::panic::catch_unwind;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use bonekit_core::Scene;
+use bonekit_core::{Scene, edit};
 use bonekit_moves::{Body, Choice, Movement, Side, Size, Speed};
 use bonekit_play::{Batch, Character, Frame, Layer, Pose, TICK};
 use eframe::egui::{
@@ -19,6 +19,7 @@ use crate::arms::{self, Arm};
 use crate::clips;
 use crate::document::Document;
 use crate::draw;
+use crate::faces::{self, Face, Mouth};
 use crate::gallery::figure;
 use crate::icons::icon;
 use crate::look::{self, BOLD, BRIGHT, MEDIUM, MUTED, SIZE, SOFT, TEXT, TITLE, Weight};
@@ -48,8 +49,8 @@ const LEGS: [(&str, &[&str]); 6] = [
     ("Fall and get up", &["defeated", "get_up"]),
 ];
 
-/// These draw a face as well. The wall has no place yet to show one that is only drawn, so they wait for that.
-const LATER: [&str; 4] = ["angry", "laugh", "sneeze", "dizzy"];
+/// These draw a mouth and eyes as well, so it has to be known where the face is.
+const FACES: [&str; 4] = ["angry", "laugh", "sneeze", "dizzy"];
 
 /// What a press on a card does.
 enum Does {
@@ -57,8 +58,23 @@ enum Does {
     Adds([String; 2], String),
     /// It is there already, under this name.
     Has(String),
-    /// Nothing yet: it needs an arm.
-    Needs,
+    /// Nothing yet: it needs this, which may be drawn already.
+    Needs(Need),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Need {
+    Arm,
+    Face,
+}
+
+impl Need {
+    fn name(self) -> &'static str {
+        match self {
+            Need::Arm => "needs an arm",
+            Need::Face => "needs a face",
+        }
+    }
 }
 
 struct Card {
@@ -96,10 +112,16 @@ struct Wall {
     ground: Color32,
 }
 
-/// The arms are being shown.
+/// The arms are being shown, or the face.
 struct Shows {
+    /// None for the arms.
+    face: Option<Face>,
+    /// The eyes are known, and now it is about the mouth.
+    at_mouth: bool,
     /// The drawing whose shapes these are.
     drawing: String,
+    /// The same with nothing folded away, which is what the shapes are numbered in.
+    open: String,
     scene: Arc<Scene>,
     picture: Option<([u32; 2], Canvas)>,
     arms: Vec<Arm>,
@@ -109,10 +131,18 @@ struct Shows {
 }
 
 impl Shows {
-    fn of(document: &mut Document) -> Result<Shows, String> {
+    fn of(document: &mut Document, what: Need) -> Result<Shows, String> {
+        let open = edit::unfold(&document.drawing).unwrap_or_else(|_| document.drawing.clone());
+        let scene = match open == document.drawing {
+            true => document.scene()?,
+            false => Arc::new(Scene::read(&open, None)?),
+        };
         Ok(Shows {
+            face: (what == Need::Face).then(Face::default),
+            at_mouth: false,
             drawing: document.drawing.clone(),
-            scene: document.scene()?,
+            open,
+            scene,
             picture: None,
             arms: vec![],
             held: None,
@@ -126,7 +156,7 @@ pub enum Pressed {
     Added([String; 2], String),
     /// This clip is to be seen.
     Plays(String),
-    /// The two files with the arms.
+    /// The two files with the arms, or the face.
     Armed([String; 2]),
     Leaves,
 }
@@ -142,6 +172,10 @@ pub struct Ready {
     waits: Option<String>,
     /// So many arms were shown just now.
     armed: usize,
+    /// The face was shown just now.
+    faced: bool,
+    /// Somebody has said that there is no face, so what the stars alone can say is enough.
+    faceless: bool,
     /// The clip that came last, and since when.
     pub came: Option<(String, f64)>,
     /// What was chosen for the clip in view, for this version of the character.
@@ -157,7 +191,7 @@ struct Chosen {
 }
 
 /// Tries every movement on what these two files say.
-fn find(name: &str, [data, drawing]: [String; 2]) -> Result<Found, String> {
+fn find(name: &str, [data, drawing]: [String; 2], faceless: bool) -> Result<Found, String> {
     let texts = match data.trim().is_empty() {
         true => arms::stand(&drawing, &[])?,
         false => [data, drawing],
@@ -176,8 +210,15 @@ fn find(name: &str, [data, drawing]: [String; 2]) -> Result<Found, String> {
     let card = |name: &str, group: &str, does, clips: Vec<String>| {
         (name.to_string(), group.to_string(), does, clips)
     };
-    let now = |m: &&Movement| !LATER.contains(&&m.id[..]);
-    for m in bonekit_moves::all().iter().filter(now) {
+    // A face that nobody has shown may be there all the same, and would smile under the stars.
+    let asks = !body.ui && !body.has_face();
+    let said = faceless || c.bone("dizzy_star_a").is_some();
+    for m in bonekit_moves::all() {
+        if asks && FACES.contains(&&m.id[..]) && !(said && m.id == "dizzy") {
+            let clips = vec!["idle".into()];
+            cards.push(card(&m.name, &m.group, Does::Needs(Need::Face), clips));
+            continue;
+        }
         let done = bonekit_moves::add(both, &body, m, Choice::default());
         match (done, body.fits(m)) {
             (Ok((new, clip)), _) => {
@@ -191,7 +232,12 @@ fn find(name: &str, [data, drawing]: [String; 2]) -> Result<Found, String> {
                 ));
             }
             (_, Err(why)) if bare && why == "needs an arm" => {
-                cards.push(card(&m.name, &m.group, Does::Needs, vec!["idle".into()]));
+                cards.push(card(
+                    &m.name,
+                    &m.group,
+                    Does::Needs(Need::Arm),
+                    vec!["idle".into()],
+                ));
             }
             (Err(why), _) => not.push((m.name.clone(), why)),
         }
@@ -486,9 +532,173 @@ pub fn button(ui: &Ui, r: Rect, open: bool) -> Response {
     response
 }
 
+const BACK: &str = "Go back";
+const ONE_EYE: &str = "There is only one";
+const FACELESS: &str = "It has no face";
+
+/// What cannot be built is said, and nothing has changed.
+fn built(document: &Document, made: Result<[String; 2], String>) -> Result<[String; 2], String> {
+    let texts = made?;
+    match bonekit_core::compile_text(&document.name, &texts[0], &texts[1]) {
+        Ok(_) => Ok(texts),
+        Err(p) => Err(p.first().map(ToString::to_string).unwrap_or_default()),
+    }
+}
+
+/// The drawing as large as it fits, on which something is shown.
+struct Stage {
+    p: egui::Painter,
+    sheet: Rect,
+    scale: f64,
+    /// Of the drawing.
+    middle: Pos2,
+}
+
+impl Stage {
+    fn of(ui: &Ui, r: Rect, painter: &Painter, shows: &mut Shows) -> Option<Stage> {
+        let scene = shows.scene.clone();
+        let sheet = Rect::from_min_max(r.min + vec2(60.0, 72.0), r.max - vec2(60.0, 40.0));
+        let p = ui.painter().with_clip_rect(r);
+        p.rect_filled(sheet, 4.0, look::SHEET);
+        let drawn = arms::whole(&scene)?;
+        let room = sheet.shrink2(sheet.size() * 0.06);
+        let scale = (f64::from(room.width()) / drawn.width())
+            .min(f64::from(room.height()) / drawn.height());
+        let seen = vec2(sheet.width() / scale as f32, sheet.height() / scale as f32);
+        let middle = pos2(drawn.center().x as f32, drawn.center().y as f32);
+        let size = (sheet.size() * ui.pixels_per_point()).round();
+        let size = [size.x as u32, size.y as u32];
+        if shows.picture.as_ref().is_none_or(|p| p.0 != size) {
+            let frame = Rect::from_center_size(middle, seen);
+            shows.picture = draw::part_of(painter, &scene, size, frame).map(|c| (size, c));
+        }
+        if let Some((_, canvas)) = &shows.picture {
+            p.image(canvas.id, sheet, look::whole(), Color32::WHITE);
+        }
+        Some(Stage {
+            p,
+            sheet,
+            scale,
+            middle,
+        })
+    }
+
+    fn on(&self, at: Point) -> Pos2 {
+        let way = vec2(
+            (at.x - f64::from(self.middle.x)) as f32,
+            (at.y - f64::from(self.middle.y)) as f32,
+        );
+        self.sheet.center() + way * self.scale as f32
+    }
+
+    fn off(&self, at: Pos2) -> Point {
+        let way = (at - self.sheet.center()) / self.scale as f32 + self.middle.to_vec2();
+        Point::new(f64::from(way.x), f64::from(way.y))
+    }
+
+    fn light(&self, scene: &Scene, which: &[usize], color: Color32) {
+        let mut mesh = egui::Mesh::default();
+        for i in arms::inside(scene, which) {
+            let own = &scene.elements[i].mesh;
+            let first = mesh.vertices.len() as u32;
+            for at in &own.points {
+                mesh.colored_vertex(self.on(Point::new(at[0], at[1])), color);
+            }
+            let all = own.triangles.iter().flatten();
+            mesh.indices.extend(all.map(|n| n + first));
+        }
+        self.p.add(Shape::mesh(mesh));
+    }
+
+    /// Words beside a place: at its left if `way` is below 0.
+    fn tell(&self, says: &str, at: Pos2, way: f32) {
+        let font = look::font(TEXT, SIZE);
+        let words = self.p.layout_no_wrap(says.into(), font, Color32::WHITE);
+        let size = words.size() + vec2(20.0, 10.0);
+        let away = if way < 0.0 { -size.x - 24.0 } else { 24.0 };
+        let corner = pos2(at.x + away, at.y - size.y / 2.0);
+        let room = self.sheet.shrink(8.0);
+        let corner = corner.clamp(room.min, (room.max - size).max(room.min));
+        let place = Rect::from_min_size(corner, size);
+        self.p.rect_filled(place, 6.0, BLUE);
+        self.p
+            .galley(corner + vec2(10.0, 5.0), words, Color32::WHITE);
+    }
+
+    /// What to do now, and the buttons for it. Gives the one that was pressed.
+    fn bar(
+        &self,
+        ui: &mut Ui,
+        r: Rect,
+        [first, then]: [&str; 2],
+        buttons: &[Option<&'static str>],
+    ) -> Option<&'static str> {
+        let p = &self.p;
+        let wide = |s: &str, weight| {
+            p.layout_no_wrap(s.into(), look::font(weight, SIZE), BRIGHT)
+                .size()
+                .x
+        };
+        let gap = if first.is_empty() { 0.0 } else { 10.0 };
+        let words = wide(first, MEDIUM) + gap + wide(then, TEXT);
+        let more: f32 = buttons
+            .iter()
+            .flatten()
+            .map(|b| look::button_width(p, b, false) + 8.0)
+            .sum();
+        let bar = Rect::from_center_size(
+            pos2(r.center().x, r.top() + 43.0),
+            vec2(words + more + 30.0, 48.0),
+        );
+        look::float_round(p, bar, 10.0);
+        p.rect_stroke(
+            bar,
+            10.0,
+            Stroke::new(1.0, look::NEWS.gamma_multiply(0.5)),
+            StrokeKind::Inside,
+        );
+        let mut x = bar.left() + 16.0;
+        let y = bar.center().y;
+        if !first.is_empty() {
+            x = look::text(
+                p,
+                pos2(x, y),
+                Align2::LEFT_CENTER,
+                first,
+                MEDIUM,
+                SIZE,
+                BRIGHT,
+            )
+            .right()
+                + gap;
+        }
+        x = look::text(p, pos2(x, y), Align2::LEFT_CENTER, then, TEXT, SIZE, SOFT).right() + 10.0;
+        let heard = ui.interact(bar, ui.scope_id().with("what to do"), Sense::hover());
+        heard.widget_info(|| {
+            WidgetInfo::labeled(egui::Role::Label, true, format!("{first} {then}"))
+        });
+        let mut pressed = None;
+        for name in buttons.iter().copied().flatten() {
+            let size = vec2(look::button_width(p, name, false), look::BUTTON);
+            let place = Rect::from_min_size(pos2(x, y - size.y / 2.0), size);
+            let weight = if name == BACK || name == FACELESS {
+                Weight::Ghost
+            } else {
+                Weight::Solid
+            };
+            if look::button(ui, place, None, name, weight).clicked() {
+                pressed = Some(name);
+            }
+            x += size.x + 8.0;
+        }
+        pressed
+    }
+}
+
 impl Ready {
     pub fn close(&mut self) {
         (self.open, self.shows, self.armed) = (false, None, 0);
+        self.faced = false;
         self.waits = None;
     }
 
@@ -522,9 +732,10 @@ impl Ready {
         if coming.or(there) != Some(now) {
             let (outbox, inbox) = channel();
             let (name, ctx) = (document.name.clone(), ctx.clone());
+            let faceless = self.faceless;
             let texts = [document.text.clone(), document.drawing.clone()];
             std::thread::spawn(move || {
-                let found = catch_unwind(|| find(&name, texts));
+                let found = catch_unwind(|| find(&name, texts, faceless));
                 let found = found.unwrap_or_else(|_| Err("It cannot be tried".into()));
                 let _ = outbox.send(found);
                 ctx.request_repaint();
@@ -552,11 +763,20 @@ impl Ready {
         }
         // Shapes are known by their number, and those are others in another drawing.
         if let Some(shows) = self.shows.take_if(|s| s.drawing != document.drawing) {
-            self.shows = Shows::of(document).ok();
-            let new = self.shows.as_mut().filter(|_| !shows.arms.is_empty());
-            if let Some(new) = new {
-                new.says = Some("The drawing has changed. Press the arm once more.".into());
+            let (what, begun) = match &shows.face {
+                Some(face) => (Need::Face, !face.eyes.is_empty()),
+                None => (Need::Arm, !shows.arms.is_empty()),
+            };
+            self.shows = Shows::of(document, what).ok();
+            if let Some(new) = self.shows.as_mut().filter(|_| begun) {
+                let what = if what == Need::Arm { "arm" } else { "eyes" };
+                new.says = Some(format!(
+                    "The drawing has changed. Press the {what} once more."
+                ));
             }
+        }
+        if self.shows.as_ref().is_some_and(|s| s.face.is_some()) {
+            return self.show_face(ui, r, document, painter, escape);
         }
         if self.shows.is_some() {
             return self.show_arms(ui, r, document, painter, escape);
@@ -589,7 +809,7 @@ impl Ready {
         let size = vec2(each, (0.96 * each).min(172.0)).round();
         let step = size + vec2(BETWEEN[0], NAME + BETWEEN[1]);
         let mut pressed = None;
-        let mut wants_arms = false;
+        let mut wants = None;
         let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt("movements"));
         inside.set_clip_rect(ui.clip_rect().intersect(r));
         let area = ScrollArea::vertical().auto_shrink(false).id_salt("wall");
@@ -631,8 +851,13 @@ impl Ready {
                 }
             };
             let found = &mut wall.found;
-            let needs = found.cards.iter().any(|c| matches!(c.does, Does::Needs));
-            let says = match (self.armed, needs) {
+            let needs = |what| {
+                let mut all = found.cards.iter();
+                all.any(|c| matches!(c.does, Does::Needs(n) if n == what))
+            };
+            let needs = [Need::Arm, Need::Face].map(needs);
+            let says = match (self.armed, needs[0]) {
+                _ if self.faced => format!("{name} has a face now that can laugh and be angry."),
                 (1, _) => format!("{name} has an arm now."),
                 (2.., _) => format!("{name} has two arms now."),
                 (_, true) => format!("{name} has no arms to move yet. These fit any drawing."),
@@ -675,11 +900,11 @@ impl Ready {
                     let tile = Rect::from_min_size(pos2(left, *y) + at, size);
                     n += 1;
                     let whole = tile.with_max_y(tile.bottom() + NAME);
-                    let off = matches!(card.does, Does::Needs);
+                    let off = matches!(card.does, Does::Needs(_));
                     let says = match &card.does {
                         Does::Adds(..) => format!("Add {}", card.name),
                         Does::Has(_) => format!("See {}", card.name),
-                        Does::Needs => format!("{}, needs an arm", card.name),
+                        Does::Needs(what) => format!("{}, {}", card.name, what.name()),
                     };
                     let response = match off {
                         true => {
@@ -733,7 +958,7 @@ impl Ready {
                         pressed = Some(match &card.does {
                             Does::Adds(texts, clip) => Pressed::Added(texts.clone(), clip.clone()),
                             Does::Has(clip) => Pressed::Plays(clip.clone()),
-                            Does::Needs => Pressed::Leaves,
+                            Does::Needs(_) => Pressed::Leaves,
                         });
                     }
                 }
@@ -757,23 +982,48 @@ impl Ready {
             rows(ui, &mut y, &|c| {
                 matches!(c.does, Does::Adds(..)) && (group == "All" || c.group == group)
             });
-            if needs {
-                y += 14.0;
-                let end = line(
-                    ui,
-                    pos2(left, y),
+            let asks = [
+                (
+                    Need::Arm,
                     "Needs an arm",
                     "Is one drawn? Press it once, and these work too.",
-                );
-                let wide = look::button_width(ui.painter(), "Show me the arm", false);
+                    "Show me the arm",
+                ),
+                (
+                    Need::Face,
+                    "Needs a face",
+                    "Press the eyes and the mouth once, and these work too.",
+                    "Show me the face",
+                ),
+            ];
+            for (what, title, says, button) in asks {
+                let one = |c: &Card| {
+                    let here = group == "All" || c.group == group;
+                    here && matches!(c.does, Does::Needs(n) if n == what)
+                };
+                // An arm is asked for under every word, as it always was.
+                let here = match what {
+                    Need::Arm => needs[0],
+                    Need::Face => needs[1] && ["All", "Feel"].contains(&group),
+                };
+                if !here {
+                    continue;
+                }
+                y += 14.0;
+                let end = line(ui, pos2(left, y), title, says);
+                let wide = look::button_width(ui.painter(), button, false);
                 let place = Rect::from_min_size(
                     pos2(end.right() + 14.0, y - 14.0),
                     vec2(wide, look::BUTTON),
                 );
-                wants_arms =
-                    look::button(ui, place, None, "Show me the arm", Weight::Solid).clicked();
+                if look::button(ui, place, None, button, Weight::Solid).clicked() {
+                    wants = Some(what);
+                }
                 y += 24.0;
-                rows(ui, &mut y, &|c| matches!(c.does, Does::Needs));
+                match what {
+                    Need::Arm => rows(ui, &mut y, &|c| matches!(c.does, Does::Needs(Need::Arm))),
+                    Need::Face => rows(ui, &mut y, &one),
+                }
             }
             if !legs && !found.ui && self.group == 0 {
                 y += 14.0;
@@ -794,8 +1044,8 @@ impl Ready {
             ui.allocate_exact_size(vec2(1.0, y - top + rim), Sense::hover());
         });
         self.waits = waits;
-        if wants_arms {
-            match Shows::of(document) {
+        if let Some(what) = wants {
+            match Shows::of(document, what) {
                 Ok(shows) => self.shows = Some(shows),
                 Err(why) => document.notice = Some(why),
             }
@@ -813,35 +1063,10 @@ impl Ready {
     ) -> Option<Pressed> {
         let shows = self.shows.as_mut()?;
         let scene = shows.scene.clone();
-        let sheet = Rect::from_min_max(r.min + vec2(60.0, 72.0), r.max - vec2(60.0, 40.0));
-        let p = ui.painter().with_clip_rect(r);
-        p.rect_filled(sheet, 4.0, look::SHEET);
-        let drawn = arms::whole(&scene)?;
-        let room = sheet.shrink2(sheet.size() * 0.06);
-        let scale = (f64::from(room.width()) / drawn.width())
-            .min(f64::from(room.height()) / drawn.height());
-        let seen = vec2(sheet.width() / scale as f32, sheet.height() / scale as f32);
-        let middle = pos2(drawn.center().x as f32, drawn.center().y as f32);
-        let on = |at: Point| {
-            let way = vec2(
-                (at.x - f64::from(middle.x)) as f32,
-                (at.y - f64::from(middle.y)) as f32,
-            );
-            sheet.center() + way * scale as f32
-        };
-        let off = |at: Pos2| {
-            let way = (at - sheet.center()) / scale as f32 + middle.to_vec2();
-            Point::new(f64::from(way.x), f64::from(way.y))
-        };
-        let size = (sheet.size() * ui.pixels_per_point()).round();
-        let size = [size.x as u32, size.y as u32];
-        if shows.picture.as_ref().is_none_or(|p| p.0 != size) {
-            let frame = Rect::from_center_size(middle, seen);
-            shows.picture = draw::part_of(painter, &scene, size, frame).map(|c| (size, c));
-        }
-        if let Some((_, canvas)) = &shows.picture {
-            p.image(canvas.id, sheet, look::whole(), Color32::WHITE);
-        }
+        let stage = Stage::of(ui, r, painter, shows)?;
+        let (p, sheet) = (stage.p.clone(), stage.sheet);
+        let on = |at: Point| stage.on(at);
+        let off = |at: Pos2| stage.off(at);
         let response = ui.interact(sheet, ui.scope_id().with("arms"), Sense::click_and_drag());
         response.widget_info(|| {
             WidgetInfo::labeled(egui::Role::Canvas, true, "The drawing. Press the arm")
@@ -920,45 +1145,19 @@ impl Ready {
                 }
             }
         }
-        let light = |which: &[usize], color: Color32| {
-            let mut mesh = egui::Mesh::default();
-            for i in arms::inside(&scene, which) {
-                let own = &scene.elements[i].mesh;
-                let first = mesh.vertices.len() as u32;
-                for at in &own.points {
-                    mesh.colored_vertex(on(Point::new(at[0], at[1])), color);
-                }
-                mesh.indices
-                    .extend(own.triangles.iter().flatten().map(|n| n + first));
-            }
-            p.add(Shape::mesh(mesh));
-        };
         if let Some(Ok(one)) = over
             && !shows.arms.iter().any(|a| a.shapes.contains(&one))
         {
-            light(&[one], BLUE.gamma_multiply(0.35));
+            stage.light(&scene, &[one], BLUE.gamma_multiply(0.35));
         }
         for arm in &shows.arms {
-            light(&arm.shapes, BLUE.gamma_multiply(0.5));
+            stage.light(&scene, &arm.shapes, BLUE.gamma_multiply(0.5));
             let (from, to) = (on(arm.joint), on(arms::hand(&scene, arm)));
             p.line_segment([from, to], Stroke::new(2.5, BLUE));
             look::ring(&p, from, 7.0, Color32::WHITE, BLUE);
-            let words = p.layout_no_wrap(
-                "This is an arm. It turns here.".into(),
-                look::font(TEXT, SIZE),
-                Color32::WHITE,
-            );
-            let size = words.size() + vec2(20.0, 10.0);
-            let away = if to.x < sheet.center().x {
-                -size.x - 24.0
-            } else {
-                24.0
-            };
-            let corner = pos2(to.x + away, (from.y + to.y) / 2.0 - size.y / 2.0);
-            let room = sheet.shrink(8.0);
-            let corner = corner.clamp(room.min, (room.max - size).max(room.min));
-            p.rect_filled(Rect::from_min_size(corner, size), 6.0, BLUE);
-            p.galley(corner + vec2(10.0, 5.0), words, Color32::WHITE);
+            let way = if to.x < sheet.center().x { -1.0 } else { 1.0 };
+            let at = pos2(to.x, (from.y + to.y) / 2.0);
+            stage.tell("This is an arm. It turns here.", at, way);
         }
         if shows.held.is_some() || pointer.is_some_and(|at| near(&shows.arms, at).is_some()) {
             ui.set_cursor_icon(egui::CursorIcon::Grab);
@@ -977,83 +1176,204 @@ impl Ready {
                 "Press it too. Pull the dot if it lies wrong.",
             ),
         };
-        let back = "Go back";
-        let wide = |s: &str, weight| {
-            p.layout_no_wrap(s.into(), look::font(weight, SIZE), BRIGHT)
-                .size()
-                .x
-        };
-        let gap = if first.is_empty() { 0.0 } else { 10.0 };
-        let words = wide(first, MEDIUM) + gap + wide(then, TEXT);
-        let buttons = [done.then_some("Done"), Some(back)];
-        let more: f32 = buttons
-            .iter()
-            .flatten()
-            .map(|b| look::button_width(&p, b, false) + 8.0)
-            .sum();
-        let bar = Rect::from_center_size(
-            pos2(r.center().x, r.top() + 43.0),
-            vec2(words + more + 30.0, 48.0),
-        );
-        look::float_round(&p, bar, 10.0);
-        p.rect_stroke(
-            bar,
-            10.0,
-            Stroke::new(1.0, look::NEWS.gamma_multiply(0.5)),
-            StrokeKind::Inside,
-        );
-        let mut x = bar.left() + 16.0;
-        let y = bar.center().y;
-        if !first.is_empty() {
-            x = look::text(
-                &p,
-                pos2(x, y),
-                Align2::LEFT_CENTER,
-                first,
-                MEDIUM,
-                SIZE,
-                BRIGHT,
-            )
-            .right()
-                + gap;
-        }
-        x = look::text(&p, pos2(x, y), Align2::LEFT_CENTER, then, TEXT, SIZE, SOFT).right() + 10.0;
-        let heard = ui.interact(bar, ui.scope_id().with("what to do"), Sense::hover());
-        heard.widget_info(|| {
-            WidgetInfo::labeled(egui::Role::Label, true, format!("{first} {then}"))
-        });
-        let (mut leaves, mut ends) = (escape, false);
-        for name in buttons.into_iter().flatten() {
-            let size = vec2(look::button_width(&p, name, false), look::BUTTON);
-            let place = Rect::from_min_size(pos2(x, y - size.y / 2.0), size);
-            let weight = if name == back {
-                Weight::Ghost
-            } else {
-                Weight::Solid
-            };
-            if look::button(ui, place, None, name, weight).clicked() {
-                (leaves, ends) = (name == back, name != back);
+        let buttons = [done.then_some("Done"), Some(BACK)];
+        match stage.bar(ui, r, [first, then], &buttons) {
+            Some(BACK) => {
+                self.shows = None;
+                return None;
             }
-            x += size.x + 8.0;
-        }
-        if leaves {
-            self.shows = None;
-            return None;
-        }
-        if !ends {
-            return None;
-        }
-        let made = arms::add([&document.text, &document.drawing], &shows.arms);
-        // What cannot be built is said here, and nothing has changed.
-        let made = made.and_then(|texts| {
-            match bonekit_core::compile_text(&document.name, &texts[0], &texts[1]) {
-                Ok(_) => Ok(texts),
-                Err(p) => Err(p.first().map(ToString::to_string).unwrap_or_default()),
+            None if escape => {
+                self.shows = None;
+                return None;
             }
-        });
-        match made {
+            None => return None,
+            Some(_) => {}
+        }
+        let made = arms::add([&document.text, &shows.open], &shows.arms);
+        match built(document, made) {
             Ok(texts) => {
-                self.armed = shows.arms.len();
+                (self.armed, self.faced) = (shows.arms.len(), false);
+                self.shows = None;
+                Some(Pressed::Armed(texts))
+            }
+            Err(why) => {
+                shows.says = Some(why);
+                None
+            }
+        }
+    }
+
+    /// Each eye is pressed once, and then the mouth, or the place for one.
+    fn show_face(
+        &mut self,
+        ui: &mut Ui,
+        r: Rect,
+        document: &mut Document,
+        painter: &Painter,
+        escape: bool,
+    ) -> Option<Pressed> {
+        let shows = self.shows.as_mut()?;
+        let scene = shows.scene.clone();
+        let stage = Stage::of(ui, r, painter, shows)?;
+        let sheet = stage.sheet;
+        let face = shows.face.as_mut()?;
+        let response = ui.interact(sheet, ui.scope_id().with("face"), Sense::click());
+        let (wanted, at_mouth) = match shows.at_mouth {
+            true => ("The drawing. Press the mouth", true),
+            false => ("The drawing. Press the eyes", false),
+        };
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::Canvas, true, wanted));
+        let held = |face: &Face, at: Point| {
+            let mut eyes = face.eyes.iter();
+            eyes.position(|e| e.iter().any(|i| arms::covers(&scene, *i, at)))
+        };
+        enum Over {
+            Eye(Vec<usize>),
+            Mouth(Mouth),
+            /// This eye is no eye after all.
+            Again(usize),
+            No(&'static str),
+        }
+        let pointer = response.hover_pos().map(|at| stage.off(at));
+        let mut over = pointer.and_then(|at| match (held(face, at), at_mouth) {
+            (Some(n), _) => Some(Over::Again(n)),
+            (_, true) => {
+                let none = Face {
+                    mouth: None,
+                    ..face.clone()
+                };
+                faces::mouth(&scene, at, &none).map(Over::Mouth)
+            }
+            _ => faces::eye(&scene, at, face).map(|found| match found {
+                Ok(eye) => Over::Eye(eye),
+                Err(why) => Over::No(why),
+            }),
+        });
+        let mut takes = response.clicked();
+        // The same with the keyboard: each small piece, from back to front.
+        for piece in faces::pieces(&scene, face, at_mouth) {
+            let Some(b) = arms::bounds(&scene, piece.iter().copied()) else {
+                continue;
+            };
+            let at = Rect::from_two_pos(
+                stage.on(Point::new(b.x0, b.y0)),
+                stage.on(Point::new(b.x1, b.y1)),
+            );
+            let one = piece[0];
+            let id = ui.scope_id().with(("piece", one));
+            let there = ui.interact(at, id, Sense::focusable_noninteractive());
+            let says = draw::name_of(&scene, one);
+            there.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, &says));
+            if there.has_focus() {
+                over = Some(match at_mouth {
+                    true => Over::Mouth(Mouth::Drawn(piece)),
+                    false => Over::Eye(piece),
+                });
+                let press = |key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
+                takes |= press(Key::Enter) || press(Key::Space);
+            }
+        }
+        let blue = |part: f32| BLUE.gamma_multiply(part);
+        match &over {
+            Some(Over::Eye(which) | Over::Mouth(Mouth::Drawn(which))) => {
+                stage.light(&scene, which, blue(0.35));
+            }
+            Some(Over::Mouth(Mouth::Place(at))) => {
+                look::ring(&stage.p, stage.on(*at), 7.0, Color32::WHITE, blue(0.6));
+            }
+            _ => {}
+        }
+        if matches!(&over, Some(o) if !matches!(o, Over::No(_))) {
+            ui.set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if takes && let Some(over) = over {
+            shows.says = None;
+            match over {
+                Over::No(why) => shows.says = Some(why.into()),
+                Over::Again(n) => {
+                    face.eyes.remove(n);
+                    shows.at_mouth = false;
+                }
+                Over::Mouth(mouth) => {
+                    face.mouth = (face.mouth.as_ref() != Some(&mouth)).then_some(mouth);
+                }
+                Over::Eye(eye) => {
+                    face.eyes.push(eye);
+                    shows.at_mouth = face.has_both_eyes(&scene);
+                }
+            }
+        }
+        let brows = face.brows(&scene);
+        stage.light(&scene, &brows, blue(0.3));
+        for eye in &face.eyes {
+            stage.light(&scene, eye, blue(0.5));
+        }
+        let middle = |which: &[usize]| {
+            let r = arms::bounds(&scene, which.iter().copied());
+            r.map(|r| stage.on(Point::new(r.x1, r.center().y)))
+        };
+        let eyes = face.eyes.iter().filter_map(|e| middle(e));
+        if let Some(at) = eyes.max_by(|a, b| a.x.total_cmp(&b.x)) {
+            let says = if face.has_both_eyes(&scene) {
+                "These are the eyes."
+            } else {
+                "This is an eye."
+            };
+            stage.tell(says, at, 1.0);
+        }
+        match &face.mouth {
+            Some(Mouth::Drawn(which)) => {
+                stage.light(&scene, which, blue(0.5));
+                if let Some(at) = middle(which) {
+                    stage.tell("This is the mouth.", at, 1.0);
+                }
+            }
+            Some(Mouth::Place(at)) => {
+                let at = stage.on(*at);
+                look::ring(&stage.p, at, 7.0, Color32::WHITE, BLUE);
+                stage.tell("A mouth belongs here.", at, 1.0);
+            }
+            None => {}
+        }
+        let (at_mouth, eyes) = (shows.at_mouth, face.eyes.len());
+        let (first, then) = match (&shows.says, at_mouth) {
+            (Some(why), _) => ("", &why[..]),
+            (_, true) if face.mouth.is_some() => ("Is this right?", "Press another place if not."),
+            (_, true) => (
+                "Press the mouth.",
+                "Is none drawn? Press where one belongs.",
+            ),
+            (_, false) if eyes == 0 => ("Press an eye.", "What is drawn in it comes along."),
+            _ => ("Is there another eye?", "Press it too."),
+        };
+        let buttons = match at_mouth {
+            true => [face.mouth.is_some().then_some("Done"), Some(BACK)],
+            false if eyes == 0 => [Some(FACELESS), Some(BACK)],
+            false => [Some(ONE_EYE), Some(BACK)],
+        };
+        let pressed = stage.bar(ui, r, [first, then], &buttons);
+        match pressed {
+            None if !escape => return None,
+            Some(ONE_EYE) => {
+                shows.at_mouth = true;
+                return None;
+            }
+            Some(FACELESS) => {
+                self.faceless = true;
+                // They are tried once more, now that this is known.
+                (self.shows, self.wall, self.looks) = (None, None, None);
+                return None;
+            }
+            None | Some(BACK) => {
+                self.shows = None;
+                return None;
+            }
+            Some(_) => {}
+        }
+        let made = faces::add([&document.text, &shows.open], face);
+        match built(document, made) {
+            Ok(texts) => {
+                (self.faced, self.armed) = (true, 0);
                 self.shows = None;
                 Some(Pressed::Armed(texts))
             }
@@ -1315,7 +1635,7 @@ mod tests {
         std::thread::scope(|s| {
             for (name, texts) in bodies() {
                 let started = std::time::Instant::now();
-                let found = find(&name, texts).unwrap();
+                let found = find(&name, texts, false).unwrap();
                 let took = started.elapsed();
                 s.spawn(move || one(name, found, took));
             }

@@ -1391,6 +1391,43 @@ pub fn ungroup(text: &str, one: usize) -> Added {
     Ok((text, new.iter().map(|i| i - 1).collect()))
 }
 
+/// A group that lies in `<defs>` and is drawn once comes to the place where it is drawn, as in a traced picture, so that
+/// its shapes can be taken one by one.
+pub fn unfold(text: &str) -> Result<String, String> {
+    only(write(text, |pen| {
+        for el in el_all(pen).collect::<Vec<_>>() {
+            let is_plain = |a: roxmltree::Attribute| ["href", "id"].contains(&a.name());
+            if !el.has_tag_name((SVG, "use")) || !el.attributes().all(is_plain) {
+                continue;
+            }
+            let Some(name) = href(el).and_then(|h| h.strip_prefix('#')) else {
+                continue;
+            };
+            let named = |n: &Node| n.attribute("id") == Some(name);
+            let Some(group) = el_all(pen).find(named) else {
+                continue;
+            };
+            let points = |n: &Node| href(*n).and_then(|h| h.strip_prefix('#')) == Some(name);
+            let defs = group
+                .parent_element()
+                .filter(|up| up.has_tag_name((SVG, "defs")));
+            let Some(defs) = defs.filter(|_| {
+                group.has_tag_name((SVG, "g"))
+                    && el_all(pen).filter(points).count() == 1
+                    && !el.ancestors().any(|a| a.has_tag_name((SVG, "defs")))
+            }) else {
+                continue;
+            };
+            let alone = defs.children().filter(Node::is_element).count() == 1;
+            let gone = pen.cut(if alone { defs } else { group });
+            pen.changes
+                .push((el.range(), pen.text[group.range()].into()));
+            pen.changes.push((gone, String::new()));
+        }
+        Ok(())
+    }))
+}
+
 /// Another place in the order: into this group, behind `below`, or in front of everything. They keep their places in the
 /// drawing.
 pub fn order(text: &str, which: &[usize], into: usize, below: Option<usize>) -> Added {
@@ -1760,6 +1797,28 @@ mod tests {
     fn untouched(old: &str, new: &str, el: &Range<usize>) {
         assert_eq!(&old[..el.start], &new[..el.start]);
         assert!(new.ends_with(&old[el.end..]), "{new}");
+    }
+
+    #[test]
+    fn a_group_that_is_drawn_once_comes_to_its_place() {
+        let of = |used: &str| {
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><g id="figure">{used}</g>
+<defs>
+<g id="picture"><path id="t1" d="M0 0h9v9z"/></g>
+</defs>
+</svg>"##
+            )
+        };
+        let out = unfold(&of(r##"<use href="#picture"/>"##)).unwrap();
+        let there = r#"<g id="figure"><g id="picture"><path id="t1" d="M0 0h9v9z"/></g></g>"#;
+        assert!(out.contains(there) && !out.contains("defs"), "{out}");
+        for kept in [
+            r##"<use href="#picture"/><use href="#picture"/>"##,
+            r##"<use href="#picture" x="3"/>"##,
+        ] {
+            assert_eq!(unfold(&of(kept)).unwrap(), of(kept));
+        }
     }
 
     #[test]

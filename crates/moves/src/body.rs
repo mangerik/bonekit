@@ -179,6 +179,11 @@ fn bounds(c: &Character) -> [[f32; 2]; 2] {
 }
 
 impl<'c> Body<'c> {
+    /// Whether it is known where its eyes are, so that a mouth can be drawn for it.
+    pub fn has_face(&self) -> bool {
+        self.drawn.is_some() && self.top.is_some()
+    }
+
     /// `data` and `drawing` are the two files that the character was made of.
     pub fn of(c: &'c Character, [data, drawing]: [&str; 2]) -> Body<'c> {
         let head = &c.file.head;

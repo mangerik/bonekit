@@ -228,6 +228,117 @@ fn an_arm_is_shown_with_one_press() {
     gone(&folder);
 }
 
+/// Where a place of the leaf is while something is shown on it.
+fn on_leaf(window: &Window, asks: &str, [x, y]: [f32; 2]) -> Pos2 {
+    let sheet = window.harness.get_by_label(asks).rect();
+    let scale = (sheet.width() * 0.88 / 320.0).min(sheet.height() * 0.88 / 380.0);
+    sheet.center() + vec2(x - 200.0, y - 220.0) * scale
+}
+
+const EYES: &str = "The drawing. Press the eyes";
+const MOUTH: &str = "The drawing. Press the mouth";
+
+#[test]
+fn a_face_is_shown_once_and_laughs() {
+    let folder = leaf("face");
+    let mut window = Window::open(Some(folder.clone()));
+    open_wall(&mut window);
+    window.picture("ready-face-asks");
+    for name in ["Angry", "Laugh", "Sneeze", "Dizzy"] {
+        assert!(there(&window, &format!("{name}, needs a face")), "{name}");
+    }
+    window.press("Show me the face");
+    window.run(2);
+    // The body is no eye.
+    let body = on_leaf(&window, EYES, [200.0, 340.0]);
+    click(&mut window, body);
+    assert!(!there(&window, "There is only one"));
+    let one = on_leaf(&window, EYES, [176.0, 202.0]);
+    click(&mut window, one);
+    assert!(there(&window, "There is only one"));
+    let other = on_leaf(&window, EYES, [224.0, 202.0]);
+    click(&mut window, other);
+    // Beside the thin line counts as well.
+    let mouth = on_leaf(&window, MOUTH, [200.0, 240.0]);
+    window.harness.hover_at(mouth);
+    window.run(2);
+    click(&mut window, mouth);
+    window.picture("ready-face");
+    window.press("Done");
+    window.settle();
+    window.picture("ready-face-known");
+    let shown = files(&window);
+    for part in ["eye_l", "eye_r", "mouth"] {
+        let line = format!("\"{part}\" = {{ bone = \"body\" }}");
+        assert!(shown[0].contains(&line), "{}", shown[0]);
+    }
+    assert!(!there(&window, "Show me the face"));
+    window.press("Add Laugh");
+    window.settle();
+    assert_eq!(window.playing().0, "laugh");
+    let laughs = files(&window);
+    assert!(laughs[0].contains("\"mouth.show\" = [[0.0, 1]"));
+    window.picture("ready-laughs");
+    // It is asked once, and each press is one step.
+    open_wall(&mut window);
+    window.press("Add Angry");
+    window.settle();
+    assert_eq!(window.playing().0, "angry");
+    undo(&mut window);
+    assert_eq!(files(&window), laughs);
+    undo(&mut window);
+    assert_eq!(files(&window), shown);
+    undo(&mut window);
+    assert_eq!(files(&window), ["".to_string(), LEAF.to_string()]);
+    gone(&folder);
+}
+
+#[test]
+fn a_face_without_a_mouth_is_told_where_one_belongs() {
+    let folder = leaf("place");
+    let bare = LEAF.replace("<path d=\"M186 220Q200 232 214 220\"", "<path d=\"M0 0\"");
+    std::fs::write(folder.join("drawing.svg"), &bare).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    open_wall(&mut window);
+    window.press("Show me the face");
+    window.run(2);
+    let eye = on_leaf(&window, EYES, [176.0, 202.0]);
+    click(&mut window, eye);
+    window.press("There is only one");
+    window.run(2);
+    let place = on_leaf(&window, MOUTH, [200.0, 232.0]);
+    click(&mut window, place);
+    window.picture("ready-face-place");
+    window.press("Done");
+    window.settle();
+    let [text, _] = files(&window);
+    assert!(text.contains("\nmouth = [\"body\", [200, 23"), "{text}");
+    window.press("Add Sneeze");
+    window.settle();
+    assert_eq!(window.playing().0, "sneeze");
+    gone(&folder);
+}
+
+#[test]
+fn what_has_no_face_gets_dizzy_all_the_same() {
+    let folder = leaf("faceless");
+    let mut window = Window::open(Some(folder.clone()));
+    open_wall(&mut window);
+    window.press("Show me the face");
+    window.run(2);
+    window.press("It has no face");
+    window.settle();
+    window.picture("ready-faceless");
+    // The way back to showing one stays.
+    assert!(there(&window, "Angry, needs a face") && there(&window, "Show me the face"));
+    window.press("Add Dizzy");
+    window.settle();
+    assert_eq!(window.playing().0, "dizzy");
+    undo(&mut window);
+    assert_eq!(files(&window), ["".to_string(), LEAF.to_string()]);
+    gone(&folder);
+}
+
 /// The wall takes a moment to try everything on a character that has changed.
 #[test]
 fn a_press_on_an_older_wall_takes_nothing_away() {

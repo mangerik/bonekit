@@ -163,6 +163,12 @@ pub fn write(folder: &Path, ask: &Ask) -> Result<String, String> {
             " What its face needs for it is drawn into drawing.svg, as parts that nothing else shows."
         }
     };
+    let drew = match movement.id == "dizzy" && !body.has_face() {
+        true => format!(
+            "{drew} No face was found. If one is drawn, it does not change: give its eyes and its mouth parts called eyes and mouth, and ask once more."
+        ),
+        false => drew.into(),
+    };
     Ok(format!(
         "wrote [clip.{clip}] into {}.{drew} Look at it moment by moment: bonekit look {} --clip {clip}",
         files[0].display(),

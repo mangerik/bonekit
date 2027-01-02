@@ -23,6 +23,7 @@ mod curves;
 pub mod document;
 mod draw;
 mod earth;
+mod faces;
 mod film;
 mod first;
 mod gallery;
