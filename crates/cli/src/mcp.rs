@@ -14,7 +14,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::look::Order;
-use crate::{FINISHED, FINISHED_SMALL, Report, bytes, compile, film, guide, is_small, looked};
+use crate::{
+    FINISHED, FINISHED_FLAT, FINISHED_SMALL, Report, bytes, compile, film, guide, is_small, looked,
+};
 
 /// Has no handshake: every request says which revision it speaks.
 const MODERN: &str = "2026-07-28";
@@ -483,7 +485,7 @@ impl Server {
         let mut report = Report::default();
         report.add(folder, out);
         if self.new.borrow().iter().any(|new| new == folder) {
-            report.unfinished = unfinished(&report);
+            report.unfinished = unfinished(folder, &report);
         }
         let mut result = said(&report.json(), !report.problems.is_empty());
         result["structuredContent"] =
@@ -659,9 +661,17 @@ fn shown(text: &str, png: &[u8]) -> Value {
 }
 
 /// What sends an agent on that would stop too early.
-fn unfinished(report: &Report) -> Option<String> {
+fn unfinished(folder: &Path, report: &Report) -> Option<String> {
     let count = &report.drawn.first()?.count;
-    let wanted = if is_small() { FINISHED_SMALL } else { FINISHED };
+    // What comes after a picture has what the picture has.
+    if folder.join(bonekit_core::PICTURE).is_file() {
+        return None;
+    }
+    let wanted = match is_small() {
+        _ if is_flat_mascot(folder) => FINISHED_FLAT,
+        true => FINISHED_SMALL,
+        false => FINISHED,
+    };
     let thin = count.shapes < wanted.shapes || count.colours < wanted.colours;
     thin.then(|| {
         format!(
@@ -669,6 +679,17 @@ fn unfinished(report: &Report) -> Option<String> {
             count.shapes, count.colours, wanted.shapes, wanted.colours
         )
     })
+}
+
+/// One that is drawn in flat shapes on purpose, as the recipe allows it for a mascot.
+fn is_flat_mascot(folder: &Path) -> bool {
+    let read = |file| std::fs::read_to_string(folder.join(file)).unwrap_or_default();
+    let (data, drawing) = (read("character.toml"), read("drawing.svg"));
+    let mut lines = data.lines().map(|line| line.replace(' ', ""));
+    let finish = bonekit_core::finish(&drawing);
+    lines.any(|line| line.starts_with("kind=\"mascot\""))
+        && !drawing.contains("data-line=\"")
+        && finish.is_some_and(|f| !f.gradient && !f.outline)
 }
 
 fn about() -> Value {

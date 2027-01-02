@@ -10,17 +10,17 @@ The mouth says the feeling, the brows how strong it is, the body whether one bel
 |---|---|---|
 | angry, sad | `frown`: an arc, the middle **up** | 1.5 w, line 1.4 s |
 | clenched, hurt, effort | `grit`: a light rounded box with dark edge, one line along, three across | 1.5 w, 0.5 w high |
-| laughing | `laugh`: flat top, deep round bottom, a tongue | 2 w, 1.5 w high |
+| laughing | `laugh`: flat top, deep round bottom, a tongue | up to 2 w, 1.5 w high, above the chin |
 | surprised | the round `mouth` | 1 w |
 
-For a smile `M202 318Q230 342 258 318`, line 9:
+For the smile of `bonekit new pip --mascot`, x 214 to 266 at y = 384, line 7:
 
 ```svg
-<path id="frown" d="M188 344Q230 302 272 344" fill="none" stroke="#3A1B2E" stroke-width="13" stroke-linecap="round"/>
-<g id="laugh"><path d="M172 304Q230 318 288 304C290 362 264 394 230 394C196 394 170 362 172 304Z" fill="#3A1B2E"/><path d="M194 368Q230 340 266 368C256 386 244 394 230 394C216 394 204 386 194 368Z" fill="#FF6F7D"/></g>
+<path id="frown" d="M201 406Q240 369 279 406" fill="none" stroke="#4A1F3D" stroke-width="10" stroke-linecap="round"/>
+<g id="laugh"><path d="M196 372Q240 383 284 372C286 410 265 430 240 430C215 430 194 410 196 372Z" fill="#4A1F3D"/><path d="M212 414Q240 394 268 414C261 425 251 430 240 430C229 430 219 425 212 414Z" fill="#FF8C96"/></g>
 ```
 
-`[face_parts]`: a line like that of `smile`, `frown = { at = [230, 326], depth = [6, 4] }`. `[rest]`: `"frown.show" = 0`. In the clip both change in the same moment, and back:
+`[face_parts]`: a line like that of `smile`, `frown = { at = [240, 388], depth = [10, 6] }`. `[rest]`: `"frown.show" = 0`. In the clip both change in the same moment, and back:
 
 ```toml
 "smile.show" = [[0.0, 1], [0.15, 1], [0.16, 0], [1.75, 0], [1.76, 1]]
