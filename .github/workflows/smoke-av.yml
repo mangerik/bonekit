@@ -1,0 +1,49 @@
+name: Smoke test av
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-av.yml]
+permissions:
+  contents: read
+# The test program not_saved ended with an access violation on Windows once. In which code, with the version before too, and with one window at a time?
+jobs:
+  av:
+    strategy:
+      fail-fast: false
+      matrix:
+        c: [main]
+        n: [all-1, one-1, one-2, one-3, one-4]
+    name: av ${{ matrix.c }} ${{ matrix.n }}
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults: { run: { shell: bash } }
+    env: { N: "${{ matrix.n }}", CARGO_PROFILE_RELEASE_DEBUG: line-tables-only, _NT_SYMBOL_PATH: 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Dumps are kept, and that is tried first
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\dumps | Out-Null
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+          Set-ItemProperty $k Disabled 0 -Type DWord; Set-ItemProperty $k DontShowUI 1 -Type DWord
+          New-Item "$k\LocalDumps" -Force | Out-Null
+          Set-ItemProperty "$k\LocalDumps" DumpFolder C:\dumps -Type ExpandString; Set-ItemProperty "$k\LocalDumps" DumpType 2 -Type DWord; Set-ItemProperty "$k\LocalDumps" DumpCount 9 -Type DWord
+          Set-Content C:\dumps\probe.rs 'fn main() { unsafe { std::ptr::write_volatile(8 as *mut u8, 1) } }'
+          rustc -O -o C:\dumps\probe.exe C:\dumps\probe.rs; & C:\dumps\probe.exe; "probe ended with $LASTEXITCODE"; Start-Sleep 5; Get-ChildItem C:\dumps\*.dmp | ForEach-Object { "DUMPS WORK $($_.Name)" }; Remove-Item C:\dumps\*.dmp -ErrorAction Ignore
+          Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' | ForEach-Object { "CDB $($_.FullName)" }; exit 0
+      - run: |
+          git checkout -q origin/main; export BONEKIT_PLAYER=$PWD/target/player; rustup target add x86_64-pc-windows-msvc wasm32-unknown-unknown; tools/build-player.sh >/dev/null 2>&1
+          cd editor; a="--release --target x86_64-pc-windows-msvc"; cargo test -q --locked $a --test not_saved --no-run; cargo build -q --locked $a --example stand_in; find target -name "stand_in.exe"
+          cdb='/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe'; more=; case $N in one*) more="--test-threads=1";; esac
+          n=0; bad=0; av=0; end=$((SECONDS + 1500))
+          while [ $SECONDS -lt $end ] && [ $av -lt 4 ]; do
+            n=$((n+1)); rm -rf target/settings; mkdir -p target/settings
+            cargo test --locked $a --test not_saved -- $more >/tmp/said 2>&1 && continue
+            bad=$((bad+1)); echo "== round $n"; grep -aE 'panicked|FAILED|0xc0|^test ' /tmp/said | cut -c1-260 || true
+            grep -aq 0xc0000005 /tmp/said || continue
+            av=$((av+1)); sleep 15
+            for d in /c/dumps/*.dmp; do [ -e "$d" ] || { echo "NO DUMP"; continue; }; echo "#### DUMP $d"; timeout 400 "$cdb" -z "$(cygpath -w "$d")" -c '.lines -e; .ecxr; kn 40; lm v m vk_* ; ~*kn 16; q' 2>&1 | cut -c1-210 | head -420 || true; rm -f "$d"; done
+          done
+          echo "RESULT $n rounds, $bad bad, $av crashed"
+# try crash probe 1
