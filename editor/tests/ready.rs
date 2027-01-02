@@ -347,6 +347,42 @@ fn a_face_without_a_mouth_is_told_where_one_belongs() {
     gone(&folder);
 }
 
+/// Without the mouse, and without a mouth.
+#[test]
+fn a_face_is_shown_with_the_keyboard() {
+    let folder = leaf("keys");
+    let file = folder.join("drawing.svg");
+    let bare = LEAF.lines().filter(|l| !l.contains("Q200 232"));
+    std::fs::write(&file, bare.collect::<Vec<_>>().join("\n")).unwrap();
+    let mut window = Window::open(Some(folder.clone()));
+    open_wall(&mut window);
+    window.press("Show me the face");
+    window.run(2);
+    for (n, want) in ["circle", "circle", "It has no mouth", "Done"]
+        .iter()
+        .enumerate()
+    {
+        let has_it = |w: &Window| {
+            let mut all = w.harness.query_all_by(|n| n.is_focused());
+            all.any(|n| n.accesskit_node().label().as_deref() == Some(want))
+        };
+        let mut tabs = 0;
+        while !has_it(&window) {
+            window.key(Key::Tab);
+            tabs += 1;
+            assert!(tabs < 60, "the keyboard never comes to {want}");
+        }
+        assert!(n != 1 || tabs < 4, "it begins anew after the first eye");
+        window.key(Key::Enter);
+        window.run(1);
+        window.picture(&format!("ready-keys-{n}"));
+    }
+    window.settle();
+    assert!(files(&window)[0].contains("mouth = ["));
+    drop(window);
+    gone(&folder);
+}
+
 #[test]
 fn what_has_no_face_gets_dizzy_all_the_same() {
     let folder = leaf("faceless");

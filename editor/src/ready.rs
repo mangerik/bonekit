@@ -134,6 +134,9 @@ struct Shows {
     /// The joint that the hand holds.
     held: Option<usize>,
     says: Option<String>,
+    /// Where its shapes lie, and what each could be for the face as it is shown so far, for the keyboard.
+    places: faces::Places,
+    pieces: Option<(Face, bool, Vec<Vec<usize>>)>,
 }
 
 impl Shows {
@@ -148,6 +151,8 @@ impl Shows {
             at_mouth: false,
             drawing: document.drawing.clone(),
             open,
+            places: faces::Places::of(&scene),
+            pieces: None,
             scene,
             picture: None,
             arms: vec![],
@@ -580,6 +585,7 @@ pub fn button(ui: &Ui, r: Rect, open: bool) -> Response {
 const BACK: &str = "Go back";
 const ONE_EYE: &str = "There is only one";
 const FACELESS: &str = "It has no face";
+const MOUTHLESS: &str = "It has no mouth";
 
 /// What cannot be built is said, and nothing has changed.
 fn built(document: &Document, made: Result<[String; 2], String>) -> Result<[String; 2], String> {
@@ -726,7 +732,7 @@ impl Stage {
         for name in buttons.iter().copied().flatten() {
             let size = vec2(look::button_width(p, name, false), look::BUTTON);
             let place = Rect::from_min_size(pos2(x, y - size.y / 2.0), size);
-            let weight = if name == BACK || name == FACELESS {
+            let weight = if [BACK, FACELESS, MOUTHLESS].contains(&name) {
                 Weight::Ghost
             } else {
                 Weight::Solid
@@ -1304,16 +1310,20 @@ impl Ready {
                     mouth: None,
                     ..face.clone()
                 };
-                faces::mouth(&scene, at, &none).map(Over::Mouth)
+                faces::mouth(&scene, &shows.places, at, &none).map(Over::Mouth)
             }
-            _ => faces::eye(&scene, at, face).map(|found| match found {
+            _ => faces::eye(&scene, &shows.places, at, face).map(|found| match found {
                 Ok(eye) => Over::Eye(eye),
                 Err(why) => Over::No(why),
             }),
         });
         let mut takes = response.clicked();
         // The same with the keyboard: each small piece, from back to front.
-        for piece in faces::pieces(&scene, face, at_mouth) {
+        if !matches!(&shows.pieces, Some((f, m, _)) if f == face && *m == at_mouth) {
+            let pieces = faces::pieces(&scene, &shows.places, face, at_mouth);
+            shows.pieces = Some((face.clone(), at_mouth, pieces));
+        }
+        for piece in shows.pieces.iter().flat_map(|p| &p.2) {
             let Some(b) = arms::bounds(&scene, piece.iter().copied()) else {
                 continue;
             };
@@ -1328,8 +1338,8 @@ impl Ready {
             there.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, &says));
             if there.has_focus() {
                 over = Some(match at_mouth {
-                    true => Over::Mouth(Mouth::Drawn(piece)),
-                    false => Over::Eye(piece),
+                    true => Over::Mouth(Mouth::Drawn(piece.clone())),
+                    false => Over::Eye(piece.clone()),
                 });
                 let press = |key| ui.input_mut(|i| i.consume_key(Modifiers::NONE, key));
                 takes |= press(Key::Enter) || press(Key::Space);
@@ -1350,6 +1360,10 @@ impl Ready {
         }
         if takes && let Some(over) = over {
             shows.says = None;
+            if !response.clicked() {
+                // What had the keyboard is taken now, and the next one is not far from here.
+                response.request_focus();
+            }
             match over {
                 Over::No(why) => shows.says = Some(why.into()),
                 Over::Again(n) => {
@@ -1374,14 +1388,17 @@ impl Ready {
             let r = arms::bounds(&scene, which.iter().copied());
             r.map(|r| stage.on(Point::new(r.x1, r.center().y)))
         };
-        let eyes = face.eyes.iter().filter_map(|e| middle(e));
-        if let Some(at) = eyes.max_by(|a, b| a.x.total_cmp(&b.x)) {
-            let says = if face.has_both_eyes(&scene) {
-                "These are the eyes."
-            } else {
-                "This is an eye."
+        if let Some(r) = arms::bounds(&scene, face.eyes.iter().flatten().copied()) {
+            let both = face.has_both_eyes(&scene);
+            // The words about one eye lie at its outer side, where the other is not.
+            let whole = arms::whole(&scene).unwrap_or_default();
+            let left = !both && r.center().x < whole.center().x;
+            let (x, way) = if left { (r.x0, -1.0) } else { (r.x1, 1.0) };
+            let says = match both {
+                true => "These are the eyes.",
+                false => "This is an eye.",
             };
-            stage.tell(says, at, 1.0);
+            stage.tell(says, stage.on(Point::new(x, r.center().y)), way);
         }
         match &face.mouth {
             Some(Mouth::Drawn(which)) => {
@@ -1403,19 +1420,24 @@ impl Ready {
             (_, true) if face.mouth.is_some() => ("Is this right?", "Press another place if not."),
             (_, true) => (
                 "Press the mouth.",
-                "Is none drawn? Press where one belongs.",
+                "Is none drawn? Press where one belongs, or say so.",
             ),
             (_, false) if eyes == 0 => ("Press an eye.", "What is drawn in it comes along."),
             _ => ("Is there another eye?", "Press it too."),
         };
         let buttons = match at_mouth {
-            true => [face.mouth.is_some().then_some("Done"), Some(BACK)],
+            true if face.mouth.is_some() => [Some("Done"), Some(BACK)],
+            true => [Some(MOUTHLESS), Some(BACK)],
             false if eyes == 0 => [Some(FACELESS), Some(BACK)],
             false => [Some(ONE_EYE), Some(BACK)],
         };
         let pressed = stage.bar(ui, r, [first, then], &buttons);
         match pressed {
             None if !escape => return None,
+            Some(MOUTHLESS) => {
+                face.mouth = face.below(&scene).map(Mouth::Place);
+                return None;
+            }
             Some(ONE_EYE) => {
                 shows.at_mouth = true;
                 return None;

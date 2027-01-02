@@ -2,11 +2,14 @@
 //! with names that say so, which is all that the ready-made movements need.
 
 use bonekit_core::{Scene, edit};
+use bonekit_hints::paint::{Canvas, View};
+use bonekit_play::Character;
 use kurbo::{Point, Rect};
 
 use crate::arms::{
-    Cut, bounds, call, covers, fresh, inside, place, shapes, split, stand, whole, with_bone,
+    Cut, Way, bounds, call, covers, fresh, inside, place, shapes, split, stand, with_bone,
 };
+use crate::text::Outline;
 
 /// What is larger than this part of the drawing is no eye and no mouth.
 const LARGE: f64 = 0.08;
@@ -32,6 +35,16 @@ impl Face {
             bounds(scene, eye.iter().copied()).is_some_and(|r| r.width() > 2.2 * r.height())
         };
         self.eyes.len() > 1 || self.eyes.iter().any(wide)
+    }
+
+    /// Where a mouth belongs if none is drawn: below the eyes, as far as they are apart.
+    pub fn below(&self, scene: &Scene) -> Option<Point> {
+        let eyes = bounds(scene, self.eyes.iter().flatten().copied())?;
+        let wide = match self.has_both_eyes(scene) {
+            true => eyes.width(),
+            false => 2.5 * eyes.width(),
+        };
+        Some(Point::new(eyes.center().x, eyes.center().y + 0.5 * wide))
     }
 
     /// The brows that are drawn above these eyes.
@@ -91,55 +104,87 @@ fn far(scene: &Scene, one: usize, at: Point) -> f64 {
         .fold(f64::MAX, f64::min)
 }
 
+/// The shapes of a drawing and where each lies, from back to front.
+pub struct Places {
+    all: Vec<(usize, Rect)>,
+    page: Rect,
+}
+
+impl Places {
+    pub fn of(scene: &Scene) -> Places {
+        let place = |i: usize| Some((i, bounds(scene, std::iter::once(i))?));
+        let all: Vec<(usize, Rect)> = shapes(scene).filter_map(place).collect();
+        let page = all.iter().map(|a| a.1).reduce(|a, b| a.union(b));
+        Places {
+            all,
+            page: page.unwrap_or_default(),
+        }
+    }
+}
+
 /// The small drawing at this place with everything that lies in it, such as an eye with its pupil and its light.
-fn small(scene: &Scene, at: Point, near: f64, not: &Face, is_mouth: bool) -> Option<Vec<usize>> {
-    let page = whole(scene)?;
-    let of = |one: usize| bounds(scene, std::iter::once(one)).unwrap_or_default();
+fn small(
+    scene: &Scene,
+    places: &Places,
+    at: Point,
+    near: f64,
+    not: &Face,
+    is_mouth: bool,
+) -> Option<Vec<usize>> {
+    let page = places.page;
     let most = match is_mouth {
         true => not.room(scene),
         false => f64::MAX,
     };
-    let is_small = |i: &usize| {
-        of(*i).area() < (LARGE * page.area()).min(most) && of(*i).width() < 0.6 * page.width()
-    };
-    let all = shapes(scene).filter(|i| is_small(i) && !not.holds(*i));
-    let hit: Vec<(usize, f64)> = all.map(|i| (i, far(scene, i, at))).collect();
     let near = near * page.width().max(page.height());
-    let nearest = hit.iter().map(|h| h.1).fold(f64::MAX, f64::min);
-    if nearest > near {
-        return None;
-    }
-    let size = |h: &&(usize, f64)| of(h.0).area();
-    let one = match is_mouth {
+    let is_small =
+        |r: Rect| r.area() < (LARGE * page.area()).min(most) && r.width() < 0.6 * page.width();
+    let all = places
+        .all
+        .iter()
+        .filter(|(i, r)| r.inflate(near, near).contains(at) && is_small(*r) && !not.holds(*i));
+    let hit = all.map(|(i, r)| (*i, *r, far(scene, *i, at)));
+    let hit: Vec<(usize, Rect, f64)> = hit.filter(|h| h.2 <= near).collect();
+    let nearest = hit.iter().map(|h| h.2).fold(f64::MAX, f64::min);
+    let size = |h: &&(usize, Rect, f64)| h.1.area();
+    let (one, r, _) = *match is_mouth {
         // A line on a muzzle is the mouth, and the muzzle is not. A tongue is the mouth that it lies in.
         true => {
-            let hit: Vec<_> = hit.iter().filter(|h| h.1 <= near).collect();
-            let least = hit.iter().map(size).fold(f64::MAX, f64::min);
-            let all = hit.into_iter().filter(|h| size(h) <= 8.0 * least);
-            all.max_by(|a, b| size(a).total_cmp(&size(b)))?.0
+            let least = hit.iter().map(|h| size(&h)).fold(f64::MAX, f64::min);
+            let all = hit.iter().filter(|h| size(h) <= 8.0 * least);
+            all.max_by(|a, b| size(a).total_cmp(&size(b)))?
         }
         // Of those that lie on each other there the largest holds the others.
         false => {
-            let hit = hit.iter().filter(|h| h.1 <= nearest + 1e-6);
-            hit.max_by(|a, b| size(a).total_cmp(&size(b)))?.0
+            let hit = hit.iter().filter(|h| h.2 <= nearest + 1e-6);
+            hit.max_by(|a, b| size(a).total_cmp(&size(b)))?
         }
     };
-    let r = of(one);
     let room = r.inflate(0.12 * r.width(), 0.12 * r.height());
-    let holds = |i: &usize| {
-        let own = of(*i);
-        *i == one || (own.union(room) == room && own.area() < 1.1 * r.area())
+    let inside = |(i, own): &&(usize, Rect)| {
+        let lies = own.union(room) == room && own.area() < 1.1 * r.area();
+        *i == one || (lies && !not.holds(*i))
     };
-    Some(
-        shapes(scene)
-            .filter(|i| holds(i) && !not.holds(*i))
-            .collect(),
-    )
+    let inside: Vec<(usize, Rect)> = places.all.iter().filter(inside).copied().collect();
+    // Whatever has another thing between itself and this one belongs to that, as an ear does behind a head.
+    let holds = |i: usize| inside.iter().any(|a| a.0 == i);
+    let parted = |i: usize, own: Rect| {
+        let between = |k: usize| k > i.min(one) && k < i.max(one);
+        let mut all = places.all.iter();
+        all.any(|(k, r)| between(*k) && !holds(*k) && r.overlaps(own))
+    };
+    let all = inside.iter().filter(|(i, own)| !parted(*i, *own));
+    Some(all.map(|a| a.0).collect())
 }
 
 /// The eye at this place. None beside the drawing, and why not where no eye is.
-pub fn eye(scene: &Scene, at: Point, not: &Face) -> Option<Result<Vec<usize>, &'static str>> {
-    if let Some(found) = small(scene, at, 0.008, not, false) {
+pub fn eye(
+    scene: &Scene,
+    places: &Places,
+    at: Point,
+    not: &Face,
+) -> Option<Result<Vec<usize>, &'static str>> {
+    if let Some(found) = small(scene, places, at, 0.008, not, false) {
         return Some(Ok(found));
     }
     shapes(scene).any(|i| covers(scene, i, at)).then_some(Err(
@@ -148,8 +193,8 @@ pub fn eye(scene: &Scene, at: Point, not: &Face) -> Option<Result<Vec<usize>, &'
 }
 
 /// The mouth at this place, or the place for one. A line is thin, so a press beside it counts as well.
-pub fn mouth(scene: &Scene, at: Point, not: &Face) -> Option<Mouth> {
-    if let Some(found) = small(scene, at, 0.02, not, true) {
+pub fn mouth(scene: &Scene, places: &Places, at: Point, not: &Face) -> Option<Mouth> {
+    if let Some(found) = small(scene, places, at, 0.02, not, true) {
         return Some(Mouth::Drawn(found));
     }
     let on = shapes(scene).any(|i| covers(scene, i, at));
@@ -157,12 +202,9 @@ pub fn mouth(scene: &Scene, at: Point, not: &Face) -> Option<Mouth> {
 }
 
 /// Every small piece that could be an eye or a mouth, once each, for the keyboard.
-pub fn pieces(scene: &Scene, not: &Face, is_mouth: bool) -> Vec<Vec<usize>> {
+pub fn pieces(scene: &Scene, places: &Places, not: &Face, is_mouth: bool) -> Vec<Vec<usize>> {
     let mut out: Vec<Vec<usize>> = vec![];
-    for one in shapes(scene) {
-        let Some(r) = bounds(scene, std::iter::once(one)) else {
-            continue;
-        };
+    for (one, r) in places.all.iter().copied() {
         let at = match covers(scene, one, r.center()) {
             true => r.center(),
             false => scene.elements[one]
@@ -171,7 +213,7 @@ pub fn pieces(scene: &Scene, not: &Face, is_mouth: bool) -> Vec<Vec<usize>> {
                 .first()
                 .map_or(r.center(), |p| Point::new(p[0], p[1])),
         };
-        if let Some(found) = small(scene, at, 0.008, not, is_mouth)
+        if let Some(found) = small(scene, places, at, 0.008, not, is_mouth)
             && found.contains(&one)
             && !out.iter().any(|o| found.iter().all(|i| o.contains(i)))
         {
@@ -200,8 +242,62 @@ fn tidy(scene: &Scene, which: &[usize]) -> Vec<usize> {
     out
 }
 
-/// The two files of a character with this face as parts of their own, each cut out of the part that it was drawn in.
+/// How the character stands when nothing plays, seen through this view, or through one that shows all of it.
+fn standing(texts: [&str; 2], view: Option<View>) -> Result<(Canvas, View), String> {
+    const SIZE: usize = 500;
+    let built = bonekit_core::compile_text("face", texts[0], texts[1]);
+    let built = built.map_err(|p| p.first().map(ToString::to_string).unwrap_or_default())?;
+    let c = Character::read(&built.bytes)?;
+    let frame = c.frame(&c.pose(c.clip("idle").unwrap_or(0), 0.0), None);
+    let view = view.unwrap_or_else(|| {
+        let all = frame.vertices.iter().map(|v| v.at);
+        let (mut from, mut to) = ([f32::MAX; 2], [f32::MIN; 2]);
+        for p in all {
+            from = [0, 1].map(|i| from[i].min(p[i]));
+            to = [0, 1].map(|i| to[i].max(p[i]));
+        }
+        let scale = SIZE as f32 / (to[0] - from[0]).max(to[1] - from[1]).max(1e-3);
+        View {
+            scale: [scale; 2],
+            shift: from.map(|n| -n * scale),
+        }
+    });
+    let mut out = Canvas::new([SIZE; 2], [255; 4]);
+    out.draw(&c, &frame, view);
+    Ok((out, view))
+}
+
+/// Whether nobody could tell these two apart. The edges of a shape may fall a little differently.
+fn alike(a: &Canvas, b: &Canvas) -> bool {
+    let differ = |(a, b): &(&[u8; 4], &[u8; 4])| (0..3).any(|i| a[i].abs_diff(b[i]) > 48);
+    a.pixels.iter().zip(&b.pixels).filter(differ).count() < 12
+}
+
+/// The two files of a character with this face as parts of their own, each taken out of the part that it was drawn in.
+/// The character looks as before, or nothing is changed.
 pub fn add([data, drawing]: [&str; 2], face: &Face) -> Result<[String; 2], String> {
+    let bare = match data.trim().is_empty() {
+        true => Some(stand(drawing, &[])?),
+        false => None,
+    };
+    let was = bare.as_ref().map_or([data, drawing], |b| [&b[0], &b[1]]);
+    let (was, view) = standing(was, None)?;
+    let mut why = None;
+    for way in [Way::Front, Way::Pieces] {
+        match take_out([data, drawing], face, way) {
+            Ok(texts) => {
+                let now = standing([&texts[0], &texts[1]], Some(view));
+                if now.is_ok_and(|now| alike(&was, &now.0)) {
+                    return Ok(texts);
+                }
+            }
+            Err(says) => why = Some(says),
+        }
+    }
+    Err(why.unwrap_or_else(|| "The drawing would look different with this face taken out. Ask your agent to make the eyes and the mouth parts of their own.".into()))
+}
+
+fn take_out([data, drawing]: [&str; 2], face: &Face, way: Way) -> Result<[String; 2], String> {
     let scene = Scene::read(drawing, None)?;
     let middle = |e: &Vec<usize>| bounds(&scene, e.iter().copied()).map_or(0.0, |r| r.center().x);
     let mut eyes = face.eyes.clone();
@@ -240,21 +336,29 @@ pub fn add([data, drawing]: [&str; 2], face: &Face) -> Result<[String; 2], Strin
     };
     let mut on = String::new();
     for (n, (_, name)) in all.iter().enumerate() {
-        let bone;
-        (out, bone) = split(&out, &mut cut, n, None, "a face")?;
-        if n == 0 {
-            on = bone;
-        }
         let was = cut.arms[n].clone();
         let says = |w: &str| was.split(|c: char| !c.is_alphabetic()).any(|p| p == w);
-        let word = name.split('_').next().unwrap_or(name);
-        if !says(word) {
+        let is_named = says(name.split('_').next().unwrap_or(name));
+        let outline = Outline::read(&out).map_err(|_| "character.toml cannot be read")?;
+        let is_part = outline.section("parts").iter().any(|p| p.0 == was);
+        if !is_named {
             let name = fresh(&cut.scene, name);
             let one = cut.find(&was).ok_or("It is not in the drawing")?;
-            let text = edit::rename(&cut.drawing, one, &name)?;
+            let text = match is_part {
+                true => {
+                    out = call(&out, &was, &name)?;
+                    edit::rename(&cut.drawing, one, &name)?
+                }
+                // Its own name stays in the drawing, whatever that is used for.
+                false => edit::group(&cut.drawing, &[one], &name)?.0,
+            };
             cut.take(text)?;
-            out = call(&out, &was, &name);
             cut.arms[n] = name;
+        }
+        let bone;
+        (out, bone) = split(&out, &mut cut, n, None, way, "a face")?;
+        if n == 0 {
+            on = bone;
         }
     }
     if let Some(Mouth::Place(at)) = face.mouth {
@@ -278,20 +382,21 @@ mod tests {
     #[test]
     fn a_mouth_on_a_muzzle_is_not_the_muzzle() {
         let scene = Scene::read(DRAWING, None).unwrap();
+        let places = Places::of(&scene);
         let at = |x, y| Point::new(x, y);
         let mut face = Face::default();
         for x in [140.0, 260.0] {
-            let found = eye(&scene, at(x, 140.0), &face).unwrap().unwrap();
+            let found = eye(&scene, &places, at(x, 140.0), &face).unwrap().unwrap();
             face.eyes.push(found);
         }
         assert_eq!(face.eyes[0].len(), 2, "the light comes along");
-        let Some(Mouth::Drawn(found)) = mouth(&scene, at(200.0, 256.0), &face) else {
+        let Some(Mouth::Drawn(found)) = mouth(&scene, &places, at(200.0, 256.0), &face) else {
             panic!("no mouth");
         };
         let names = found.iter().map(|i| scene.elements[*i].id.as_deref());
         assert_eq!(names.collect::<Vec<_>>(), [Some("t6")]);
         // Where none is drawn a press on the muzzle says where one belongs.
-        let beside = mouth(&scene, at(200.0, 200.0), &face);
+        let beside = mouth(&scene, &places, at(200.0, 200.0), &face);
         assert_eq!(beside, Some(Mouth::Place(at(200.0, 200.0))));
         face.mouth = Some(Mouth::Drawn(found));
         let data = "[character]\nkind = \"mascot\"\norigin = [200, 380]\nshadow = [90, 10]\n\n[bones]\nroot = [\"\", [200, 380]]\nbody = [\"root\", [200, 300]]\n\n\
@@ -303,5 +408,82 @@ mod tests {
             !data.contains("t1") && data.contains("eye_l") && data.contains("mouth"),
             "{data}"
         );
+    }
+
+    /// One part whose silhouette gives it a line, with a face in it. The names of the eyes and of the mouth are other
+    /// things in the data too.
+    const LINED: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><g id="all" data-line="7">
+<path id="all_s" d="M60 20H340V380H60Z" fill="#7dbb42"/><circle id="left" cx="140" cy="130" r="15"/><circle id="right" cx="260" cy="130" r="15"/>
+<path id="length" d="M170 240Q200 262 230 240" fill="none" stroke="#22301c" stroke-width="6"/></g></svg>"##;
+    const DATA: &str = "# the left one is mine\n[character]\nkind = \"mascot\"\norigin = [200, 380]\nshadow = [90, 10]\nink = \"#222222\"\n\n\
+                        [bones]\nroot = [\"\", [200, 380]]\nbody = [\"root\", [200, 300]]\n\n[parts]\nall = { bone = \"body\" }\n\n\
+                        # looks to the left and back\n[clip.left]\nlength = 1.0\nbody = [[0.0, 0], [0.5, -10], [1.0, 0]]\n";
+
+    fn shown(drawing: &str) -> Face {
+        let scene = Scene::read(drawing, None).unwrap();
+        let places = Places::of(&scene);
+        let mut face = Face::default();
+        for x in [140.0, 260.0] {
+            let found = eye(&scene, &places, Point::new(x, 130.0), &face);
+            face.eyes.push(found.unwrap().unwrap());
+        }
+        face.mouth = mouth(&scene, &places, Point::new(200.0, 251.0), &face);
+        face
+    }
+
+    #[test]
+    fn nothing_of_the_person_changes() {
+        let [data, drawing] = add([DATA, LINED], &shown(LINED)).unwrap();
+        let mut left = data.lines();
+        for line in DATA.lines() {
+            assert!(left.any(|l| l == line), "{line} is gone:\n{data}");
+        }
+        for name in ["left", "right", "length", "all_s"] {
+            assert!(drawing.contains(&format!("id=\"{name}\"")), "{drawing}");
+        }
+        for part in ["eye_l", "eye_r", "mouth"] {
+            assert!(data.contains(&format!("{part:?} = {{ bone = \"body\" }}")));
+        }
+    }
+
+    #[test]
+    fn a_part_gets_its_new_name_only_where_it_is_meant() {
+        let drawing = LINED
+            .replace("<g id=\"all\" data-line=\"7\">", "")
+            .replace("</g>", "");
+        let parts = "all_s = { bone = \"body\" }\nleft = { bone = \"body\" } # mine\nright = { bone = \"body\" }\nlength = { bone = \"body\" }";
+        let data = DATA.replace("all = { bone = \"body\" }", parts)
+            + "\"left.show\" = [[0.0, 1], [0.5, 0], [1.0, 1]]\n";
+        let [new, _] = add([&data, &drawing], &shown(&drawing)).unwrap();
+        let want = data
+            .replace("\nleft = {", "\neye_l = {")
+            .replace("\nright = {", "\neye_r = {")
+            .replace("\nlength = {", "\nmouth = {")
+            .replace("left.show", "eye_l.show");
+        assert_eq!(new, want);
+    }
+
+    /// Two ears lie behind the head, and are pressed as if they were eyes.
+    #[test]
+    fn a_wrong_press_leaves_the_picture() {
+        let drawing = LINED.replace(
+            "<path id=\"all_s\"",
+            "<circle id=\"ear\" cx=\"100\" cy=\"30\" r=\"40\" fill=\"#a33\"/><circle id=\"in\" cx=\"100\" cy=\"5\" r=\"9\"/><path id=\"all_s\"",
+        );
+        let scene = Scene::read(&drawing, None).unwrap();
+        let places = Places::of(&scene);
+        let ear = eye(&scene, &places, Point::new(100.0, 5.0), &Face::default());
+        let mut face = shown(&drawing);
+        face.eyes = vec![ear.unwrap().unwrap()];
+        let was = standing([DATA, &drawing], None).unwrap();
+        if let Ok([data, drawing]) = add([DATA, &drawing], &face) {
+            let now = standing([&data, &drawing], Some(was.1)).unwrap();
+            assert!(alike(&was.0, &now.0));
+        }
+        // The line is gone when the part is cut, and that is seen.
+        let cut = take_out([DATA, LINED], &shown(LINED), Way::Pieces).unwrap();
+        let was = standing([DATA, LINED], None).unwrap();
+        let now = standing([&cut[0], &cut[1]], Some(was.1)).unwrap();
+        assert!(!alike(&was.0, &now.0));
     }
 }
