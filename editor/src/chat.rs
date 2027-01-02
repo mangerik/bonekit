@@ -115,6 +115,8 @@ pub struct Changed {
     pub mixed: bool,
     /// Why no character can be built from what it has left. It is unfinished work then, and no result.
     pub broken: Option<String>,
+    /// The last files of this message from which one can be built, if it broke them later.
+    pub worked: Option<[String; 2]>,
     /// Somebody has mended the files since.
     pub mended: bool,
     /// The clips that look different too, although the message was about another one.
@@ -1821,6 +1823,7 @@ impl Chat {
             });
         }
         let before = talk.before.clone();
+        let wrote = std::mem::take(&mut talk.wrote);
         let name_of = talk.folder.file_name().unwrap_or_default();
         let name_of = name_of.to_string_lossy().into_owned();
         if self.run.is_some() {
@@ -1846,8 +1849,14 @@ impl Chat {
             };
             self.left = Some(after.clone());
             self.brought = changed::new_move(&before, &after);
+            let broken = ends::broken(&after);
+            let worked = broken.as_ref().and_then(|_| {
+                let builds = |f: &&[String; 2]| **f != before && ends::broken(f).is_none();
+                wrote.iter().rev().find(builds).cloned()
+            });
             self.items.push(Item::Changed(Box::new(Changed {
-                broken: ends::broken(&after),
+                broken,
+                worked,
                 mended: false,
                 also: None,
                 before,
