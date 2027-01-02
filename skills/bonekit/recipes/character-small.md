@@ -1,20 +1,20 @@
-# A new character, or a new look
+# A new character, or a new look, for a small model
 
 **After a picture** the picture decides the looks, not this: add nothing, begin with `bonekit new pip --mascot --picture queen.png` and read `bonekit guide picture`.
 
 ## 1. Decide, before any path
 
-Five lines, and only then draw:
+Five lines, then draw:
 
 1. **Who**: age, mood, trade. Not "a fox", but "a young fox who thinks he is a knight".
 2. **The one sign** seen from afar, in black: a scarf longer than he is, a lid as a hat. Large. Two at most.
 3. **Five colours**: two warm, one cool, one light, one dark. The sign gets one that occurs nowhere else.
-4. **The idea**: how do name, trade or thing become the body? A coffee pot: handle = arm, lid = hat, steam = mood.
+4. **The idea**: how do name, trade or thing become the body? A coffee pot: handle = arm, lid = hat.
 5. **How it moves**.
 
 ## 2. Keep the rig, change the drawing
 
-`bonekit new hero` stands, walks, runs, jumps and strikes, and has every joint. **Keep its names, joints and order of parts**, and redraw part after part around them. So all movements work at once. Arm and leg are drawn once and used twice, the far one darker. For a mascot `bonekit new pip --mascot`. Four legs or another body: `bonekit guide data`.
+`bonekit new hero` stands, walks, runs, jumps and strikes, and has every joint. **Keep its names, joints and order of parts**, and redraw part after part around them. Arm and leg are drawn once and used twice, the far one darker. For a mascot `bonekit new pip --mascot`. Four legs or another body: `bonekit guide data`.
 
 **Draw at once, in four edits, each of which builds.** An answer has a limit, and your thoughts count in it. Whoever thinks it all out first is cut off, and **nothing** is saved. No coordinates in your thoughts, at most 50 lines in one answer:
 
@@ -53,6 +53,7 @@ mouth = { at = [226, 250], depth = [4, 2] }
 ```svg
 <linearGradient id="coat" x2="0" y2="1"><stop offset="0" stop-color="#6FA3D8"/><stop offset="1" stop-color="#3F6FB5"/></linearGradient>
 <g id="body" data-line="8">
+<path id="neck" fill="#C97A48" stroke="#3B1426" stroke-width="12" d="M180 250H228V330H180Z"/>
 <path id="body_s" d="M150,320C188,296,246,300,262,336C276,400,282,470,268,526C238,548,176,546,146,522C134,450,132,384,150,320Z" fill="url(#coat)"/>
 <clipPath id="body_c"><use href="#body_s"/></clipPath>
 <g clip-path="url(#body_c)">

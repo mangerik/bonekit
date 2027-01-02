@@ -561,6 +561,51 @@ fn a_new_character_that_is_still_thin_is_not_called_finished() {
         put("oren", ".");
         assert_eq!(unfinished(&mut talk, "check", "."), None);
     }
+    // A mascot may be flat, as the recipe says, but not thin. After a picture nothing is counted.
+    put("_mascot", ".");
+    let mut talk = Talk::start(&project, true);
+    let rich = fs::read_to_string(project.join("drawing.svg")).unwrap();
+    let flat: Vec<&str> = rich
+        .lines()
+        .filter(|l| !l.contains("Gradient id="))
+        .collect();
+    let mut flat = flat.join("\n");
+    for n in 1..10 {
+        flat = flat.replace(&format!(" data-line=\"{n}\""), "");
+    }
+    for (name, colour) in ["head", "leaf", "coat", "shoe", "iris", "blush"]
+        .iter()
+        .zip(1..)
+    {
+        for end in ["_g", "_l", "_r"] {
+            flat = flat.replace(
+                &format!("url(#{name}{end})"),
+                &format!("#{colour}{colour}8844"),
+            );
+        }
+    }
+    // All in one colour.
+    let thin = flat.split("=\"#").map(|piece| match piece.get(..6) {
+        Some(c) if c.chars().all(|c| c.is_ascii_hexdigit()) => format!("101010{}", &piece[6..]),
+        _ => piece.into(),
+    });
+    let thin = thin.collect::<Vec<_>>().join("=\"#");
+    for (drawing, wanted) in [
+        (&rich, Some("at least 150 and 50")),
+        (&flat, None),
+        (&thin, Some("at least 35 and 13")),
+    ] {
+        fs::write(project.join("drawing.svg"), drawing).unwrap();
+        let said = unfinished(&mut talk, "check", ".");
+        assert_eq!(said.is_some(), wanted.is_some(), "{said:?}");
+        assert!(
+            said.unwrap_or_default()
+                .contains(wanted.unwrap_or_default())
+        );
+    }
+    fs::write(project.join("picture.png"), "").unwrap();
+    assert_eq!(unfinished(&mut talk, "check", "."), None);
+    fs::remove_file(project.join("picture.png")).unwrap();
     // A small model is asked for less, in the recipe too.
     for (small, sizes) in [
         (None, [Some("at least 150 and 50"), None]),

@@ -2372,6 +2372,32 @@ fn the_examples_of_the_recipes_fit_what_they_begin_with() {
     let (ok, said) = run(&["check", "hero"]);
     assert!(ok, "{said}");
 
+    // The mouths stand where the template has its smile.
+    let face = recipe("face.md");
+    assert!(run(&["new", "pip", "--mascot"]).0);
+    change("pip/character.toml", &|t| {
+        let line = face.split("`frown = ").nth(1).unwrap();
+        let line = format!("frown = {}", line.split('`').next().unwrap());
+        let t = t.replace(
+            "[face_parts]\n",
+            &format!("[face_parts]\n{line}\n{}\n", line.replace("frown", "laugh")),
+        );
+        let hidden = "\n[rest]\n\"frown.show\" = 0\n\"laugh.show\" = 0\n";
+        let t = t.replace("\n[rest]\n", hidden);
+        format!(
+            "{t}\n[clip.sad]\nlength = 2.0\nhead = [[0.0, 0], [1.0, 9], [2.0, 0]]\n{}",
+            blocks(&face, "toml")[0]
+        )
+    });
+    change("pip/drawing.svg", &|d| {
+        d.replace("</svg>", &format!("{}</svg>", blocks(&face, "svg")[0]))
+    });
+    let (ok, said) = run(&["check", "pip"]);
+    assert!(ok, "{said}");
+    let smile = "M214 384 C226 400 254 400 266 384";
+    let drawing = fs::read_to_string(place.join("pip/drawing.svg")).unwrap();
+    assert!(drawing.contains(smile) && face.contains("x 214 to 266 at y = 384"));
+
     let peek = recipe("peek.md");
     assert!(run(&["new", "kirim", "--from", "button"]).0);
     change("kirim/character.toml", &|t| {
