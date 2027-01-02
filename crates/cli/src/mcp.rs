@@ -33,7 +33,7 @@ character.toml. You write both with your own file tools; these check them and sh
 
 Call `guide` first, without a topic, and follow it: it says which one recipe to read for a wish. Then `new`, with \
 `mascot` for one that plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each \
-change until it finds no mistakes or hints, and `look` after each change that can be seen. `move` writes a ready wave; \
+change until it finds no mistakes and no hints about what you changed, and `look` after each change that can be seen. `move` writes a ready wave; \
 `recolor` makes one clip red. Write words with `text`, never draw letters. `build` writes the file for the game or the web \
 page, which plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
 

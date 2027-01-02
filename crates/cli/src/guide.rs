@@ -338,6 +338,13 @@ mod tests {
         }
     }
 
+    /// Otherwise whoever was asked for a sneeze also redraws the mouth of an older clip.
+    #[test]
+    fn nobody_is_sent_after_an_older_hint() {
+        let line = "no hint left about what you changed; leave older ones";
+        assert!(way_of_working().contains(line), "{line}");
+    }
+
     /// What may not be traced is ours. What a person brings may be, and whose it is they answer for.
     #[test]
     fn the_skill_says_who_answers_for_a_picture() {

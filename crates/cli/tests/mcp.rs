@@ -144,6 +144,7 @@ fn a_client_of_today_is_answered_without_a_handshake() {
         "{}",
         first.len()
     );
+    assert!(first.contains("no hints about what you changed"), "{first}");
     for method in [
         "server/discover",
         "tools/list",

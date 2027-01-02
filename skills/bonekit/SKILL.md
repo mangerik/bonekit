@@ -10,18 +10,18 @@ A character is a folder: `drawing.svg` holds its parts, `character.toml` its joi
 
 ## 1. Understand the wish
 
-People say little. Before any change, answer four questions in one line each:
+Before any change, answer four questions in one line each:
 
 1. **What will they look at first?** For a feeling the mouth, then the brows. For a strike the hand. For a walk the feet. Do that first.
 2. **What would a stranger have to say** about one small picture of it? "She is proud", not "her chin is up". That sentence is your test.
 3. **What did they not say, and would miss?** Decide it as this character would: shy waves small, heavy lands hard. Ask nothing that you can undo.
 4. **What did they not ask for?** Leave it: other clips, colours, size.
 
-Examples, for a vague wish: `bonekit guide wish`.
+For a vague wish: `bonekit guide wish`.
 
 ## 2. Read one recipe, and begin
 
-**One**, the one for what they will look at first. It has numbers and a worked example, also as a file in `recipes/`. After the recipe comes an edit, not another topic, unless it names one.
+**One**, the one for what they will look at first. It has numbers and an example, also as a file in `recipes/`. After the recipe comes an edit, not another topic, unless it names one.
 
 | The wish | Recipe |
 |---|---|
@@ -45,7 +45,7 @@ Examples, for a vague wish: `bonekit guide wish`.
 3. Drawing first, then `[parts]` and `[rest]`, last the clip. So it builds after every edit.
 4. Look again, 12 moments. Then the main one large: `bonekit look hero --clip wave --moments 1 --size 900 -o face.png`.
 5. Answer part 4. At a no, change that one thing and look again.
-6. `bonekit check hero`, no hint left. **A person's own drawing and a flat mascot stay flat**, whatever it says. For a game: `bonekit build hero -o mygame/characters`.
+6. `bonekit check hero`, no hint left about what you changed; leave older ones. **A person's own drawing and a flat mascot stay flat**, whatever it says. For a game: `bonekit build hero -o mygame/characters`.
 
 **New parts that only one clip shows**: `"frown.show" = 0` in `[rest]`, 1 in the clip. `.show` switches at once, `.opacity` fades.
 
@@ -63,7 +63,7 @@ Say for each what you **see**, not what you wrote. "Good enough" and "it is only
 | Is every limb as long as at rest? | the body rises without the feet: lift both |
 | Is every shut eye the colour of the face and covered? | colour or `drop` of the lid |
 | Are first and last moment alike? | the last key as the first |
-| Any gap, dent, edge that was not there? | smaller turn, or draw further under |
+| Any new gap, dent, edge? | smaller turn, or draw further under |
 
 ## 5. What makes it alive
 
