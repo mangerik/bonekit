@@ -682,7 +682,7 @@ impl App {
         }
         (self.tab.mode, self.tab.design) = (Mode::Watch, false);
         if self.tab.chat.draft.is_empty() {
-            self.tab.chat.draft = "Let it turn red in this clip".into();
+            self.tab.chat.draft = "Let it get a fright and jump".into();
         }
     }
 

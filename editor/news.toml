@@ -4,8 +4,18 @@
 
 # Beside the lines stands the drawing in news/, which moves. It is about the newest version.
 [picture]
-title = "Red in one clip only"
-about = "Ask the agent, and yours gets red when it is angry, and nowhere else."
+title = "A bell that gets a fright"
+about = "An agent has drawn and moved it from one wish. At rest it is an ordinary icon."
+
+[[version]]
+name = "0.1.0-alpha.24"
+new = [
+  ["Ask for a walk, an angry face or a hit. It comes out better.", "Your agent follows a recipe, then looks at its own picture."],
+  ["A save in a second window waits for the agent.", "It goes in by itself when the agent is done."],
+]
+mended = [
+  ["When an agent breaks its work, you can keep what worked.", "In the chat, with Use what worked."],
+]
 
 [[version]]
 name = "0.1.0-alpha.23"
