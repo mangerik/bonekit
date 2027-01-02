@@ -20,4 +20,4 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: pictures-worded, path: pictures, retention-days: 1 }
-# try new deb 1
+# try new worded 2
