@@ -2271,3 +2271,64 @@ fn a_drawing_alone_is_looked_at_and_checked_and_not_built() {
     ]);
     assert!(ok && said.contains("\"head\""), "{said}");
 }
+
+/// Every command that the skill and its recipes show between backticks, one after the other, as an agent would copy it.
+#[test]
+fn the_commands_of_the_skill_do_what_they_say() {
+    let skill = source("").join("../skills/bonekit");
+    let recipes = fs::read_dir(skill.join("recipes")).unwrap();
+    let mut files: Vec<PathBuf> = recipes.map(|f| f.unwrap().path()).collect();
+    files.push(skill.join("SKILL.md"));
+    let place = scratch("commands-of-the-skill");
+    let run = |words: &[&str]| {
+        let done = Command::new(env!("CARGO_BIN_EXE_bonekit"))
+            .current_dir(&place)
+            .args(words)
+            .output()
+            .unwrap();
+        let said = [done.stdout, done.stderr].concat();
+        (done.status.success(), String::from_utf8(said).unwrap())
+    };
+    let flat = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 700"><g id="queen"><circle cx="300" cy="200" r="150" fill="#E8833A"/><path d="M150 340H450V700H150Z" fill="#3F6FB5"/></g></svg>"##;
+    let mut tried = 0;
+    for file in files {
+        let text = fs::read_to_string(&file).unwrap();
+        let commands = text.split('`').filter_map(|c| c.strip_prefix("bonekit "));
+        // A name alone, such as `bonekit look`, only speaks of the command.
+        for command in commands.filter(|c| c.contains(' ') && *c != "new --from") {
+            let _ = own::remove(&place);
+            fs::create_dir_all(&place).unwrap();
+            // What the command works on is there already, but for what it makes itself.
+            let is_new = command.starts_with("new ");
+            assert!(run(&["new", "first", "--mascot"]).0);
+            let data = place.join("first/character.toml");
+            let toml = fs::read_to_string(&data).unwrap();
+            fs::write(
+                &data,
+                toml + "\n[clip.angry]\nlength = 1.0\nhead = [[0.0, 0], [0.5, 9], [1.0, 0]]\n",
+            )
+            .unwrap();
+            fs::create_dir(place.join("flat")).unwrap();
+            fs::write(place.join("flat/drawing.svg"), flat).unwrap();
+            assert!(run(&["look", "flat", "-o", "queen.png"]).0);
+            for name in ["hero", "pip"].iter().filter(|_| !is_new) {
+                let to = place.join(name);
+                fs::create_dir(&to).unwrap();
+                for part in ["character.toml", "drawing.svg"] {
+                    fs::copy(place.join("first").join(part), to.join(part)).unwrap();
+                }
+            }
+            let quoted = command.split('"').enumerate();
+            let words: Vec<&str> = quoted
+                .flat_map(|(i, part)| match i % 2 {
+                    0 => part.split_whitespace().collect(),
+                    _ => vec![part],
+                })
+                .collect();
+            let (ok, said) = run(&words);
+            assert!(ok, "{}: bonekit {command}: {said}", file.display());
+            tried += 1;
+        }
+    }
+    assert!(tried > 30, "{tried}");
+}
