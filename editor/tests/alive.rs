@@ -446,6 +446,7 @@ fn nothing_is_lost_and_nothing_half_made_stays_without_a_word() {
         assert!(test.said("nubi is not finished"), "{how}");
         test.window.press("Take back");
         test.window.run(5);
+        assert!(!test.said("Take all of it back"), "{how}: it asks first");
         assert_eq!([test.text(), test.disk()], [DOG.before, DOG.before]);
         assert!(!disk_has_data(&test));
     }
