@@ -38,8 +38,8 @@ Examples of such thinking, for a vague wish: `bonekit guide wish`.
 
 ## 3. The order of work
 
-1. Read both files. Look at the clip as it is: `bonekit look hero --clip wave --moments 12 -o wave.png`. Plan in ten lines, then begin. The picture corrects you better than a long thought.
-2. Begin with what is ready: `bonekit move hero` lists gestures, `bonekit recolor hero "#E8303A" --clip angry` another colour in one clip, `bonekit text hero "Hi" --into body --at 350,90 --id label` words. Game clips such as `[attack]` exist already: write only the lines that change.
+1. Read both files. Look at the clip: `bonekit look hero --clip wave --moments 12 -o wave.png`. Plan in ten lines, then begin. The picture corrects you better than a long thought.
+2. Begin with what is ready: `bonekit move hero` lists gestures, `bonekit recolor hero "#E8303A" --clip angry` another colour in one clip, `bonekit text hero "Hi" --into body --at 350,90 --size 40 --id label` words. Game clips such as `[attack]` exist: write only the lines that change.
 3. Drawing first, then `[parts]` and `[rest]`, last the clip. So it builds after every edit.
 4. Look again, 12 moments. Then the main one large: `bonekit look hero --clip wave --moments 1 --size 900 -o face.png`.
 5. Answer part 4. At a no, change that one thing and look again.
