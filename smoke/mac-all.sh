@@ -3,14 +3,14 @@
 kind=$1; shift; top=$PWD; . smoke/config; f=bonekit-editor-macos-$kind.dmg; app="/Applications/Bonekit Editor.app"; mkdir -p pictures; bad=
 [ -n "$ONE" ] || { sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu; }
 all=; for g; do case $g in
-	update) all+=" gate:$OLDVERSION:marked gate:0.1.0-alpha.22:marked gate:0.1.0-alpha.21:marked gate:0.1.0-alpha.20:marked" ;;
-	update2) all+=" gate:0.1.0-alpha.19:marked gate:0.1.0-alpha.18:marked gate:0.1.0-alpha.17:marked gate:0.1.0-alpha.16:marked" ;;
+	update) all+=" gate:$OLDVERSION:marked gate:0.1.0-alpha.23:marked gate:0.1.0-alpha.22:marked gate:0.1.0-alpha.21:marked" ;;
+	update2) all+=" gate:0.1.0-alpha.20:marked gate:0.1.0-alpha.19:marked gate:0.1.0-alpha.18:marked gate:0.1.0-alpha.17:marked gate:0.1.0-alpha.16:marked" ;;
 	first) all+=" gate:$OLDVERSION:plain first canvas over component left" ;;
 	hand) all+=" made hand text kept circles" ;;
 	gallery) all+=" crash-old crash-new stand apart watch" ;;
 	films) all+=" film same" ;;
 	cards) all+=" tools moves:touched moves:cat moves:leaf" ;;
-	people) all+=" moves:new moves:small moves:unsaved moves:old-22 moves:old-23" ;;
+	people) all+=" moves:new moves:small moves:unsaved moves:old-23 moves:old-24" ;;
 	faces) all+=" moves:facecat moves:facehero moves:faceleaf moves:facenew moves:faceless moves:facequick moves:facesmall" ;;
 	facesagent) all+=" chat:faces:12 chat:faces:3 chat:faces:4" ;;
 	chat1) all+=" chat:welcome chat:only:123" ;;

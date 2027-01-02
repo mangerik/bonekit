@@ -414,7 +414,7 @@ def added():
         shot(way + '-1-works'); press('Add a movement'); press('Add Point'); time.sleep(3); shot(way + '-2-added'); ok('[clip.point]' not in read(file), way + ': the movement waits while the agent works')
         theirs = was.rstrip() + '\n\n# by the agent\n[clip.point]\nlength = 1\nhips = [[0, 0], [0.5, 9], [1, 0]]\n'; order('write ' + made('theirs-' + way, drawn, theirs)); ok(until(lambda: '# by the agent' in read(file)), way + ': the agent has written a clip with the same name'); time.sleep(3); shot(way + '-3-written')
         if way != 'draw' and not until(lambda: says('Two versions of character.toml'), 8):
-            # Since alpha.24 both stay without a question: the one that is not saved yet gets a number.
+            # Since alpha.25 both stay without a question: the one that is not saved yet gets a number.
             print('FOUND', way, 'nobody is asked'); ok(read(file) == theirs, way + ': nothing is written meanwhile'); told(way); order('end'); time.sleep(5); press('Save'); ok(until(lambda: '[clip.point_2]' in read(file), 10), way + ': both are in the file, the one of the person with a number'); now = read(file); ok(now.startswith(theirs.rstrip()) and now.count('[clip.point]') == 1, way + ': and the one of the agent is as it was written')
             if way == 'watch': press('Undo'); time.sleep(2); press('Save'); ok(until(lambda: read(file) != now, 10), 'watch: one step back'); press('Redo'); time.sleep(2); press('Save'); ok(until(lambda: read(file) == now, 10), 'watch: and one forward, to the byte')
         elif way != 'draw':

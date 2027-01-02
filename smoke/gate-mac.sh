@@ -1,10 +1,10 @@
 #!/bin/bash
-# gate-mac.sh <arm64|intel> <plain|marked> <placed|published|live>: the public alpha.23, installed as a person does, updates itself with the mouse.
-# placed: alpha.24 is not public yet. Its signed description and its file lie where alpha.23 puts what it has fetched, and alpha.23 looks at both itself.
-# published: only the description is put there, and alpha.23 fetches the file from the public release. live: nothing is put anywhere.
+# gate-mac.sh <arm64|intel> <plain|marked> <placed|published|live>: the public alpha.24, installed as a person does, updates itself with the mouse.
+# placed: alpha.25 is not public yet. Its signed description and its file lie where alpha.24 puts what it has fetched, and alpha.24 looks at both itself.
+# published: only the description is put there, and alpha.24 fetches the file from the public release. live: nothing is put anywhere.
 # marked: with the mark that a browser puts on a download.
 set -Eeo pipefail; . smoke/config; trap 'echo "ended at line $LINENO"' ERR
-k=$1 how=$2 mode=$3 O=${FROM:-0.1.0-alpha.23} N=0.1.0-alpha.24 f=bonekit-editor-macos-$1.dmg app="/Applications/Bonekit Editor.app" s="$HOME/Library/Application Support/bonekit-editor" u="$HOME/Library/Application Support/bonekit-ai/update"; mkdir -p pictures; t0=$(date '+%Y-%m-%d %H:%M:%S')
+k=$1 how=$2 mode=$3 O=${FROM:-0.1.0-alpha.24} N=0.1.0-alpha.25 f=bonekit-editor-macos-$1.dmg app="/Applications/Bonekit Editor.app" s="$HOME/Library/Application Support/bonekit-editor" u="$HOME/Library/Application Support/bonekit-ai/update"; mkdir -p pictures; t0=$(date '+%Y-%m-%d %H:%M:%S')
 shot() { screencapture -x "pictures/$1.png" || true; }
 logs() { log show --start "$t0" --style compact --predicate '(process == "tccd" AND eventMessage CONTAINS "AppBundles") OR (process == "syspolicyd" AND eventMessage CONTAINS[c] "bonekit") OR eventMessage CONTAINS "was prevented from modifying"' 2>/dev/null | cut -c1-330 | tail -40 || true; }
 bad() { echo "::error::$*"; shot failed; [ -n "$p" ] && ./ui $p names | head -80; logs; exit 1; }
@@ -32,7 +32,7 @@ asks() { for w in CoreServicesUIAgent UserNotificationCenter SecurityAgent; do f
 start() { echo "== start: $1"; open "$app" & for i in $(seq 40); do sleep 1; a=$(asks); if [ -n "$a" ]; then echo "macOS asks: $a"; shot "$1-asked"; echo "$a" | grep -q '| Open |' && { ./ui $(pgrep -x CoreServicesUIAgent | head -1) click Open || true; asked=1; }; fi; q=$(pid); [ -n "$q" ] && ./ui $q names 2>/dev/null | grep -qi "| kirana" && return; done; bad "the editor does not start"; }
 asked=; start 1-old; sleep 8; p=$(pid); shot 2-old-open; ps -o command= -p $p; ps -o command= -p $p | grep -q AppTranslocation && bad "macOS runs it from elsewhere"; "$app/Contents/MacOS/bonekit-editor" --version | tee v; grep -qx "bonekit-editor $O" v; "$app/Contents/MacOS/bonekit-ai" --version | tee v; grep -qx "bonekit-ai $O" v
 ./ui $p names | grep -iE 'kirana|oren|update' | head
-if [ $mode = placed ]; then ./ui $p click "Install update" || bad "no button"; else ./ui $p click "Update to Bonekit alpha.24" || bad "no button"; fi; ./ui $p find "Install now" || bad "it was not got ready"; shot 3-ready
+if [ $mode = placed ]; then ./ui $p click "Install update" || bad "no button"; else ./ui $p click "Update to Bonekit alpha.25" || bad "no button"; fi; ./ui $p find "Install now" || bad "it was not got ready"; shot 3-ready
 ./ui $p click "Install now"; for i in $(seq 90); do sleep 1; q=$(pid); [ -n "$q" ] && [ "$q" != "$p" ] && break; [ $((i % 10)) = 0 ] && { shot 4-wait-$i; asks; }; done
 [ -n "$q" ] && [ "$q" != "$p" ] || bad "no new editor"
 p=$q; ./ui $p find "Got it" || bad "What's new does not come"; sleep 2; shot 5-new; a=$(asks); [ -z "$a" ] || { echo "macOS asks: $a"; bad "macOS asks after the update"; }; ./ui $p names >names

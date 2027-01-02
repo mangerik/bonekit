@@ -1,9 +1,9 @@
-# gate.ps1 <placed|published|live>: the public alpha.23, installed as a person does, updates itself with the mouse. The three ways: see gate-mac.sh.
+# gate.ps1 <placed|published|live>: the public alpha.24, installed as a person does, updates itself with the mouse. The three ways: see gate-mac.sh.
 param($mode, $grab)
 . smoke/windows.ps1
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -Name Win -Namespace Smoke -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);'
-$O = if ($env:FROM) { $env:FROM } else { '0.1.0-alpha.23' }; $N = '0.1.0-alpha.24'; $f = 'bonekit-editor-windows-x64-setup.exe'; $R = 'https://github.com/mangerik/bonekit/releases/download'; $exe = "$to\bonekit-editor.exe"; $u = "$env:LOCALAPPDATA\bonekit-ai\update"
+$O = if ($env:FROM) { $env:FROM } else { '0.1.0-alpha.24' }; $N = '0.1.0-alpha.25'; $f = 'bonekit-editor-windows-x64-setup.exe'; $R = 'https://github.com/mangerik/bonekit/releases/download'; $exe = "$to\bonekit-editor.exe"; $u = "$env:LOCALAPPDATA\bonekit-ai\update"
 $below = [System.Windows.Automation.TreeScope]::Descendants
 function Front { $p.Refresh(); $null = [Smoke.Win]::ShowWindow((Hwnd $p), 3); $null = [Smoke.Win]::SetForegroundWindow((Hwnd $p)) }
 function All { $p.Refresh(); if ((Hwnd $p) -eq 0) { return }; try { [System.Windows.Automation.AutomationElement]::FromHandle((Hwnd $p)).FindAll($below, [System.Windows.Automation.Condition]::TrueCondition) } catch { } }
@@ -25,7 +25,7 @@ $c = "$HOME\my game\kirana"; mkdir "$HOME\my game", $settings -Force | Out-Null;
 if ($mode -ne 'live') { mkdir $u -Force | Out-Null; Copy-Item new\update.txt "$u\description.txt"; if ($mode -eq 'placed') { Copy-Item "new\$f" "$u\$N-$f" }; [IO.File]::WriteAllText("$settings\looked-for-updates.txt", "$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())") }
 # From the Start menu, as a person does.
 Start-Process $link; foreach ($i in 1..60) { Start-Sleep 1; $p = Get-Process bonekit-editor -ErrorAction SilentlyContinue | Select-Object -First 1; if ($p -and (Hwnd $p) -ne 0) { break } }; $first = $p.Id; Start-Sleep 5; Front; Start-Sleep 5; Shot '1-old'
-if ($mode -eq 'placed') { Click 'Install update' } else { Click 'Update to Bonekit alpha.24' }
+if ($mode -eq 'placed') { Click 'Install update' } else { Click 'Update to Bonekit alpha.25' }
 $null = Until 'Install now' 240; Shot '2-ready'; Click 'Install now'; $p = $null
 foreach ($i in 1..240) { Start-Sleep -Milliseconds 500; $p = Get-Process bonekit-editor -ErrorAction SilentlyContinue | Where-Object Id -ne $first | Select-Object -First 1; if ($p -and (Hwnd $p) -ne 0) { break }; if ($i % 20 -eq 0) { Shot "3-wait-$i" } }
 # The new window is left alone for its first seconds, as a person leaves it: see hang.ps1.

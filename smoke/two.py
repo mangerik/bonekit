@@ -1,4 +1,4 @@
-# two.py: what is new in alpha.24, with the stand-in agent. It is read into gallery.py after chat.py and uses its mouse, its keys and its words.
+# two.py: what is new in alpha.25, with the stand-in agent. It is read into gallery.py after chat.py and uses its mouse, its keys and its words.
 # two: one character in two windows while an agent works in the first. worked: the last files that worked. mends: the small mends.
 WAITS = 'Not saved until the agent in another window is done'; windows = {}; HOP24 = '\n\n# by the agent\n[clip.hop]\nlength = 1\nhips = [[0, 0], [0.5, 9], [1, 0]]\n'
 def use(n):

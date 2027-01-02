@@ -1,0 +1,55 @@
+name: Smoke test mac
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-mac.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  # All trials on Macs but the updates. GitHub gives five Macs at a time and hands them out in this order: what is new comes first. Short trials share a machine, each in a folder of its own with its own result.
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: arm64, group: "faces" }
+          - { kind: intel, group: "faces" }
+          - { kind: intel, group: "facesagent" }
+          - { kind: arm64, group: "facesagent" }
+          - { kind: arm64, group: "two mends" }
+          - { kind: intel, group: "two" }
+          - { kind: intel, group: "mends" }
+          - { kind: intel, group: "chat1 chat2" }
+          - { kind: arm64, group: "chat1 chat2" }
+          - { kind: intel, group: "chat3" }
+          - { kind: arm64, group: "chat3 chat4 chat5" }
+          - { kind: intel, group: "chat4 chat5" }
+          - { kind: arm64, group: "watched1234" }
+          - { kind: intel, group: "watched12" }
+          - { kind: intel, group: "watched34" }
+          - { kind: arm64, group: "watched5678 people" }
+          - { kind: intel, group: "watched56 watched78" }
+          - { kind: intel, group: "same:hero" }
+          - { kind: intel, group: "added" }
+          - { kind: arm64, group: "added save" }
+          - { kind: intel, group: "cards" }
+          - { kind: arm64, group: "same:pip same:hero same:leaf same:red" }
+          - { kind: intel, group: "film save" }
+          - { kind: arm64, group: "film cards" }
+          - { kind: intel, group: "same:pip hand" }
+          - { kind: arm64, group: "hand gallery" }
+          - { kind: intel, group: "gallery" }
+          - { kind: intel, group: "same:leaf same:red people" }
+    name: ${{ matrix.group }} ${{ matrix.kind }}
+    runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || (contains(matrix.group, 'gallery') && 'macos-26' || 'macos-15') }}
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/mac-all.sh ${{ matrix.kind }} ${{ matrix.group }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-${{ strategy.job-index }}-mac-${{ matrix.kind }}", path: pictures, retention-days: 1 }
+# try new mac 1

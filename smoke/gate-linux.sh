@@ -1,15 +1,15 @@
 #!/bin/bash
-# gate-linux.sh <deb|tar.gz> <placed|published|live>: the public alpha.23, installed as a person does, updates itself with the mouse. The three ways: see gate-mac.sh.
+# gate-linux.sh <deb|tar.gz> <placed|published|live>: the public alpha.24, installed as a person does, updates itself with the mouse. The three ways: see gate-mac.sh.
 # Where a computer asks for the password, a rule of the system says yes here.
 set -Eeo pipefail; . smoke/config; trap 'echo "ended at line $LINENO"' ERR
-kind=$1 mode=$2 O=${FROM:-0.1.0-alpha.23} N=0.1.0-alpha.24 f=bonekit-editor-linux-x64.$1 R=https://github.com/mangerik/bonekit/releases/download; mkdir -p pictures
+kind=$1 mode=$2 O=${FROM:-0.1.0-alpha.24} N=0.1.0-alpha.25 f=bonekit-editor-linux-x64.$1 R=https://github.com/mangerik/bonekit/releases/download; mkdir -p pictures
 if [ "$3" != inside ]; then
 	mkdir old new; for x in $f SHA256SUMS; do env -i PATH=/usr/bin:/bin curl -fsSL --retry 3 -o old/$x $R/v$O/$x; done; (cd old; grep "  $f\$" SHA256SUMS | sha256sum -c); echo "that is the public file of $O"
 	if [ $mode = live ]; then curl -fsS -o new/update.txt https://bonekit.com/update.txt; else gh release download smoke-alpha25 -R "$GITHUB_REPOSITORY" -D new -p update.txt; fi
 	if [ $mode = placed ]; then gh release download smoke-alpha25 -R "$GITHUB_REPOSITORY" -D new -p $f; else curl -fsSL --retry 3 -o new/$f $R/v$N/$f; fi
 	python3 - $f <<'P'
 import hashlib, json, sys
-said = json.loads(open('new/update.txt').read().split('\n', 2)[2]); f = sys.argv[1]; assert said['version'] == '0.1.0-alpha.24' and said['files'][f]['sha256'] == hashlib.sha256(open('new/' + f, 'rb').read()).hexdigest(), 'the description names another file'; print('the new file:', said['files'][f])
+said = json.loads(open('new/update.txt').read().split('\n', 2)[2]); f = sys.argv[1]; assert said['version'] == '0.1.0-alpha.25' and said['files'][f]['sha256'] == hashlib.sha256(open('new/' + f, 'rb').read()).hexdigest(), 'the description names another file'; print('the new file:', said['files'][f])
 P
 	sudo apt-get update -q >/dev/null; sudo apt-get install -qy xvfb xclip imagemagick xdotool xfwm4 mesa-vulkan-drivers at-spi2-core dbus-x11 python3-gi python3-tomli gir1.2-atspi-2.0 policykit-1 libxkbcommon-x11-0 libxcursor1 libxi6 libx11-xcb1 >/dev/null 2>&1 || sudo apt-get install -qy xvfb xclip imagemagick xdotool xfwm4 mesa-vulkan-drivers at-spi2-core dbus-x11 python3-gi python3-tomli gir1.2-atspi-2.0 polkitd pkexec >/dev/null
 	printf '[update]\nIdentity=unix-user:%s\nAction=org.freedesktop.policykit.exec\nResultAny=yes\nResultInactive=yes\nResultActive=yes\n' "$(id -un)" | sudo tee /etc/polkit-1/localauthority/50-local.d/update.pkla >/dev/null || true
@@ -31,7 +31,7 @@ printf 'open\t%s\nopen\t%s\nview\t%s\n' "$c" "$HOME/my game/oren" "$c" >"$s/tabs
 if [ $mode != live ]; then mkdir -p "$u"; cp new/update.txt "$u/description.txt"; [ $mode = published ] || cp new/$f "$u/$N-$f"; printf %s "$(date +%s)" >"$s/looked-for-updates.txt"; fi
 [ "$($e --version)" = "bonekit-editor $O" ]; $e --version; $(dirname $e)/bonekit-ai --version
 $e >said 2>&1 & p=$!; disown; sleep 8; shot 1-old
-if [ $mode = placed ]; then click "Install update"; else click "Update to Bonekit alpha.24"; fi; python3 smoke/ui.py 240 "Install now" >/dev/null || bad "it was not got ready"; shot 2-ready; click "Install now"
+if [ $mode = placed ]; then click "Install update"; else click "Update to Bonekit alpha.25"; fi; python3 smoke/ui.py 240 "Install now" >/dev/null || bad "it was not got ready"; shot 2-ready; click "Install now"
 q=; for i in $(seq 240); do sleep 0.5; q=$(pid); [ -n "$q" ] && [ "$q" != "$p" ] && break; [ $((i % 20)) = 0 ] && shot 3-wait-$i; done; [ -n "$q" ] && [ "$q" != "$p" ] || bad "no new editor"
 python3 smoke/ui.py 60 "Got it" >/dev/null || bad "What's new does not come"; sleep 2; shot 4-new; python3 smoke/ui.py 20 --all >names
 for w in "Now $N." "$WORDS"; do grep -qF "$w" names || bad "the card does not say: $w"; done; [ "$(cat "$s/version.txt")" = "$N" ] || bad "version.txt"; click "Got it"; sleep 2; python3 smoke/ui.py 20 --all | grep -qF 'Got it' && bad "a press does not end the card"; echo "ok    What's new came with $N and went with a press"

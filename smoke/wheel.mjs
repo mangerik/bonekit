@@ -1,4 +1,4 @@
-// wheel.mjs <root of the code> <first> <more>: from the turn of the wheel to the first move of the page in Firefox, with the player of alpha.23, that of alpha.24, and none. Each start is a browser of its own, as each group of check.mjs is.
+// wheel.mjs <root of the code> <first> <more>: from the turn of the wheel to the first move of the page in Firefox, with the player of alpha.24, that of alpha.25, and none. Each start is a browser of its own, as each group of check.mjs is.
 import { createRequire } from 'node:module'; import { mkdirSync, writeFileSync } from 'node:fs'; import { join, resolve } from 'node:path';
 const root = resolve(process.argv[2]), first = process.argv[3], more = +process.argv[4]; const playwright = createRequire(join(root, 'target/view/x.js'))('playwright-core'); const { serve, wait } = await import(join(root, 'tests/browser.mjs'));
 const none = join(root, '../none'); mkdirSync(none, { recursive: true }); writeFileSync(join(none, 'bonekit.js'), '// no player\n');

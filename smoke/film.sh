@@ -1,7 +1,7 @@
 #!/bin/bash
 # Saves films with the installed editor on Ubuntu, X11, with a mouse and the save window of GTK (zenity): film.sh <with|without>. The names of the buttons come from AT-SPI.
 set -u; f="$PWD/out/my films ñ"; mkdir -p "$f" work; cp -r characters/kirana components/bell work/
-export DISPLAY=:7 XDG_CONFIG_HOME=$PWD/cfg GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1; unset WAYLAND_DISPLAY; mkdir -p cfg/bonekit-editor; printf shown >cfg/bonekit-editor/welcome.txt; printf 0.1.0-alpha.24 >cfg/bonekit-editor/version.txt
+export DISPLAY=:7 XDG_CONFIG_HOME=$PWD/cfg GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1; unset WAYLAND_DISPLAY; mkdir -p cfg/bonekit-editor; printf shown >cfg/bonekit-editor/welcome.txt; printf 0.1.0-alpha.25 >cfg/bonekit-editor/version.txt
 Xvfb :7 -screen 0 1440x900x24 >/dev/null 2>&1 & sleep 2; xfwm4 >/dev/null 2>&1 & sleep 2
 for x in IsEnabled ScreenReaderEnabled; do gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status $x '<true>' >/dev/null; done
 shot() { import -window root "out/$1.png"; }

@@ -87,7 +87,7 @@ if what != 'keep':
     data = data[:end] + f'dot_a = {hang}\ndot_b = {hang}\n\n' + data[end:]
     drawing = drawing.replace('</svg>', ''.join(f'<g id="dot_{n}"><circle cx="{x}" cy="{y}" r="{r}" fill="#FF00FF"/></g>\n' for n, (x, y) in zip('ab', dots)) + '</svg>')
     open(toml, 'w', encoding='utf8', newline='\n').write(data); open(f'{folder}/drawing.svg', 'w', encoding='utf8', newline='\n').write(drawing)
-os.makedirs(settings, exist_ok=True); open(settings + '/welcome.txt', 'w').write('shown'); open(settings + '/version.txt', 'w').write('0.1.0-alpha.24')
+os.makedirs(settings, exist_ok=True); open(settings + '/welcome.txt', 'w').write('shown'); open(settings + '/version.txt', 'w').write('0.1.0-alpha.25')
 def start():
     global p; p = subprocess.Popen([editor, folder], stdout=open('said', 'w'), stderr=subprocess.STDOUT)
     for _ in range(40):
@@ -143,7 +143,7 @@ if text() != new: bad('opening it changed the file')
 drag(at(now[one]), (-20, 12)); still('6-dragged-again'); key('s', 'main'); mid = saved(new); then = places(mid)
 if len(changed(new, mid)) != 1 or then[one] == now[one]: bad('it cannot be dragged from its new place')
 new, now = mid, then
-# A mere click keeps it in hand, new in alpha.23: before, it let go, and the arrow keys did nothing.
+# A mere click keeps it in hand, new in alpha.24: before, it let go, and the arrow keys did nothing.
 q = at(now[one]); move(*q); time.sleep(.6); button(True); time.sleep(.12); button(False); time.sleep(1); still('6-clicked')
 for k, hold in (('right', None), ('right', None), ('right', None), ('down', None), ('up', 'shift')): key(k, hold)
 still('7-arrows'); key('s', 'main'); last = saved(new); lines = changed(new, last); is_ = places(last)[one]; print(lines); side = 1 if across > 0 else -1

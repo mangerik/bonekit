@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""wire.py <update.txt> <new file> <reader> <editor>: looks, fetches and gets ready over the network of this machine. <reader> is built from the tag v0.1.0-alpha.23, and
-only the address of the description and that of the releases are others. <editor> is the public alpha.23."""
+"""wire.py <update.txt> <new file> <reader> <editor>: looks, fetches and gets ready over the network of this machine. <reader> is built from the tag v0.1.0-alpha.24, and
+only the address of the description and that of the releases are others. <editor> is the public alpha.24."""
 import http.server, json, os, subprocess, sys, tempfile, threading
-text, new, reader, editor = sys.argv[1:5]; name = os.path.basename(new); V = '0.1.0-alpha.24'; asked = []
+text, new, reader, editor = sys.argv[1:5]; name = os.path.basename(new); V = '0.1.0-alpha.25'; asked = []
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         asked.append((self.path, dict(self.headers))); b = {'/update.txt': text, f'/releases/v{V}/{name}': new}.get(self.path)

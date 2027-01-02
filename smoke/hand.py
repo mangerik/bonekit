@@ -5,7 +5,7 @@ from PIL import Image, ImageGrab
 mac = sys.platform == 'darwin'; exe = sys.argv[1]; here = os.path.dirname(os.path.abspath(__file__)); os.makedirs('pictures', exist_ok=True)
 folder = os.path.abspath('work/card'); os.makedirs(folder); file = folder + '/drawing.svg'; first = open(here + '/card.svg', 'rb').read(); open(file, 'wb').write(first)
 settings = os.path.abspath('work/settings'); os.makedirs(settings)
-for n, says in ('welcome', 'shown'), ('version', '0.1.0-alpha.24'): open(f'{settings}/{n}.txt', 'w').write(says)
+for n, says in ('welcome', 'shown'), ('version', '0.1.0-alpha.25'): open(f'{settings}/{n}.txt', 'w').write(says)
 def run(*a, **k): return subprocess.run([str(x) for x in a], capture_output=True, text=True, **k).stdout.strip()
 at = [0, 0]; p = None
 if mac:

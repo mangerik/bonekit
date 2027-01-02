@@ -15,7 +15,7 @@ function Mouse($w) { [Smoke.Win]::mouse_event($w, 0, 0, 0, [UIntPtr]::Zero) }
 function Point($x, $y) { $null = [Smoke.Win]::SetCursorPos([int]$x, [int]$y) }
 function Keys($k) { $null = [Smoke.Win]::SetForegroundWindow((Hwnd $script:p)); Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait($k) }
 function Open_($path, $log, $size) {
-  if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }; mkdir $settings | Out-Null; [IO.File]::WriteAllText("$settings\welcome.txt", 'shown'); [IO.File]::WriteAllText("$settings\version.txt", '0.1.0-alpha.24'); if ($size) { [IO.File]::WriteAllText("$settings\size.txt", $size); [IO.File]::WriteAllText("$settings\motion.txt", 'less') }
+  if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }; mkdir $settings | Out-Null; [IO.File]::WriteAllText("$settings\welcome.txt", 'shown'); [IO.File]::WriteAllText("$settings\version.txt", '0.1.0-alpha.25'); if ($size) { [IO.File]::WriteAllText("$settings\size.txt", $size); [IO.File]::WriteAllText("$settings\motion.txt", 'less') }
   Set-Content $flags ''; $env:BK_LOG = "$pwd\out\$name-$log.log"; $more = @{}; if ($path) { $more.ArgumentList = "`"$path`"" }
   $script:p = Start-Process $exe -PassThru -RedirectStandardError "out\$name-$log-err.txt" @more; $null = $p.Handle
   foreach ($i in 1..60) { Start-Sleep 1; $p.Refresh(); if ($p.HasExited) { throw 'the editor has ended' }; if ((Hwnd $p) -ne 0) { break } }

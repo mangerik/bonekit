@@ -1,7 +1,7 @@
 NEW=smoke-alpha25
-VERSION=0.1.0-alpha.24
-OLD=v0.1.0-alpha.23
-OLDVERSION=0.1.0-alpha.23
+VERSION=0.1.0-alpha.25
+OLD=v0.1.0-alpha.24
+OLDVERSION=0.1.0-alpha.24
 # The last public version that ended with the Before picture: the other side of the trial "crash".
 CRASHED=v0.1.0-alpha.20
 CRASHEDVERSION=0.1.0-alpha.20
@@ -11,5 +11,5 @@ COLOUR=#635BFF
 CARD="UI component"
 LAST="Describe your component"
 KIND="UI( component)?"
-# The first line of alpha.24 in What's new.
-WORDS="Ask for a walk, an angry face or a hit. It comes out better."
+# The first line of alpha.25 in What's new.
+WORDS="Your character can laugh, be angry, sneeze and get dizzy."
