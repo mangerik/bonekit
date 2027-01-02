@@ -28,8 +28,10 @@ const MOST_CLIPS: usize = 4;
 const FOLLOW: &str = "follow";
 /// How much larger a face has to be for a row of its own. Otherwise it is seen well enough already.
 const LARGER: f32 = 1.5;
-/// Stand below the words when there is a picture. Without them a model looks at it, and says that it is good.
-const ASKED: &str = "Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? Does the mouth show it too, and do the brows? Is something over the face, or a limb too long or off the body? Does the end lead back to the beginning? What is not so, mend, and look again.";
+/// What a part of the face is called, where the face is no `[face]`. Those of the recipe are among them.
+const MOUTHS: [&str; 8] = [
+    "mouth", "smile", "grin", "frown", "grit", "laugh", "mulut", "senyum",
+];
 
 pub const HELP: &str = "\
 bonekit look <folder of a character> [-o <picture.png>] [options]
@@ -224,6 +226,8 @@ struct Shot {
 /// What the sheet says in words, and its PNG if one is asked for.
 pub struct Seen {
     pub words: String,
+    /// Questions about the picture. They come last, below the hints.
+    pub asked: Option<String>,
     pub png: Option<Vec<u8>>,
 }
 
@@ -326,13 +330,50 @@ pub fn look(c: &Arc<Character>, origin: [f64; 2], order: &Order) -> Result<Seen,
     let sheet = || encode(&sheet(c, origin, order, &shots, &faces, figure.as_ref()));
     Ok(Seen {
         words,
+        asked: asked(c, order, &shots),
         png: order.out.map(|_| sheet()),
     })
 }
 
-/// What to ask of the picture, for whoever has changed a clip and looks at it.
-pub fn asked(order: &Order) -> Option<&'static str> {
-    (order.out.is_some() && !order.clips.is_empty()).then_some(ASKED)
+/// What to ask of the picture, for whoever has changed a clip and looks at it: without that a model says that it is good.
+/// It asks only for what is there. Otherwise a loader would get a mouth.
+fn asked(c: &Character, order: &Order, shots: &[Shot]) -> Option<String> {
+    if order.out.is_none() || order.clips.is_empty() {
+        return None;
+    }
+    let face = c.file.head.face.as_ref();
+    let mut parts = c.file.head.skins.iter().flat_map(|s| &s.parts);
+    let mouth = face.is_some_and(|f| f.mouth_open.is_some() || f.mouth_closed.is_some())
+        || parts.any(|part| is_mouth(&part.name));
+    let seen = shots.iter().any(|s| face_at(c, &s.pose).is_some());
+    let asked = [
+        (
+            true,
+            "Does the strongest moment show what the clip is called, also to somebody who sees only the outline?",
+        ),
+        (
+            mouth,
+            if face.is_some() {
+                "If that is a feeling, does the mouth show it too, and do the brows?"
+            } else {
+                "If that is a feeling, does the mouth show it too?"
+            },
+        ),
+        (seen, "Is something over the face that should not be there?"),
+        (
+            c.file.head.fitted.is_none(),
+            "Is a limb too long, or off the body?",
+        ),
+        (
+            true,
+            "Does the end lead back to the beginning, if it should?",
+        ),
+    ];
+    let asked = asked.iter().filter(|(fits, _)| *fits).map(|(_, one)| *one);
+    Some(format!(
+        "Before you go on, answer from the picture, in words: {} Mend what is not so in what you changed, and look again. Leave the rest.",
+        asked.collect::<Vec<_>>().join(" ")
+    ))
 }
 
 /// Some moments of a single clip with the view that shows the face large. Empty if there is no face, or if it is large.
@@ -340,10 +381,14 @@ fn faces<'s>(c: &Character, order: &Order, shots: &'s [Shot]) -> Vec<(&'s Shot, 
     if order.clips.len() != 1 || shots.len() < 2 {
         return vec![];
     }
+    let [columns, rows] = grid(shots.len(), order.size);
+    // On a higher sheet everything would be seen smaller again.
+    if (rows + 1) * order.size > WIDEST {
+        return vec![];
+    }
     let size = order.size as f32;
-    let [columns, _] = grid(shots.len(), order.size);
     let some = (0..columns).map(|i| &shots[(2 * i + 1) * shots.len() / (2 * columns)]);
-    let some: Option<Vec<_>> = some.map(|s| Some((s, face(c, &s.pose)?))).collect();
+    let some: Option<Vec<_>> = some.map(|s| Some((s, face_at(c, &s.pose)?))).collect();
     let some = some.unwrap_or_default();
     let wide = some
         .iter()
@@ -366,15 +411,20 @@ fn faces<'s>(c: &Character, order: &Order, shots: &'s [Shot]) -> Vec<(&'s Shot, 
         .collect()
 }
 
+fn is_mouth(part: &str) -> bool {
+    let part = part.to_lowercase();
+    MOUTHS.iter().any(|mouth| part.contains(mouth))
+}
+
 /// The corners of the eyes and the mouth, which are `[face]` or parts with such a name.
-fn face(c: &Character, pose: &Pose) -> Option<[[f32; 2]; 2]> {
+fn face_at(c: &Character, pose: &Pose) -> Option<[[f32; 2]; 2]> {
     let pieces = c.pieces(pose, (Affine::IDENTITY, 1.0), &[]);
     let of_face = |p: &Piece| match p.shape {
         Shape::Picture(_) => !matches!(p.layer, Layer::Inside(_)),
-        Shape::Skin(n) => c.file.head.skins[n].parts.iter().all(|part| {
-            let name = part.name.to_lowercase();
-            ["eye", "mouth", "smile"].iter().any(|n| name.contains(n))
-        }),
+        Shape::Skin(n) => c.file.head.skins[n]
+            .parts
+            .iter()
+            .all(|part| is_mouth(&part.name) || part.name.to_lowercase().contains("eye")),
         Shape::Shadow => false,
     };
     let own: Vec<Piece> = pieces.into_iter().filter(of_face).collect();
