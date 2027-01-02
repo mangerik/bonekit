@@ -746,9 +746,9 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # bes
 | `--joints` | Titik bernama di setiap sendi, dan penggaris dalam satuan `drawing.svg` |
 | `--left` | Karakter menghadap kiri |
 
-Nama klip dan detiknya tertulis di atas setiap saat, dan semua saat dari satu klip memakai skala yang sama. Garis tipis adalah tanah. Lembar berisi beberapa klip paling besar 1.600 piksel di setiap sisi, karena kebanyakan agent melihat gambar yang lebih besar dalam keadaan diperkecil. Yang tidak muat ditolak, dan pesannya menyebut yang muat.
+Nama klip dan detiknya tertulis di atas setiap saat, dan semua saat dari satu klip memakai skala yang sama. Di bawah saat-saat dari satu klip ada satu baris berisi wajahnya dalam ukuran besar, bila karakter itu punya wajah yang tampak kecil di sana. Garis tipis adalah tanah. Lembar berisi beberapa klip paling besar 1.600 piksel di setiap sisi, karena kebanyakan agent melihat gambar yang lebih besar dalam keadaan diperkecil. Yang tidak muat ditolak, dan pesannya menyebut yang muat.
 
-Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, seberapa banyak yang terlihat dari yang memudar, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya. Di akhirnya ada [petunjuk](#kesalahan-dan-petunjuk) dari `bonekit check`. `bonekit look --help` menyebut semuanya.
+Isi gambarnya juga disebut dengan kata-kata: apakah karakter berdiri di tanah atau menembusnya, kaki mana yang terangkat dan seberapa tinggi, bagian mana yang tersembunyi, seberapa banyak yang terlihat dari yang memudar, dan efek mana yang tampil. Dengan `--joints` ditambah letak setiap sendi dalam satuan `drawing.svg`, yang membantu menempatkan tebasan atau area pukulan. Tanpa `-o`, yang keluar hanya kata-katanya. Di akhirnya ada [petunjuk](#kesalahan-dan-petunjuk) dari `bonekit check`. Bersama gambar sebuah klip, yang terakhir adalah beberapa pertanyaan, untuk dijawab agent dari yang ia lihat sebelum melanjutkan. `bonekit look --help` menyebut semuanya.
 
 ### Melihat film
 
