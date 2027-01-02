@@ -87,6 +87,7 @@ const CALLED: f32 = 20.0;
 /// Under a card whose files build nothing, whatever has cut the agent off.
 const UNFINISHED: &str =
     "The character cannot be built like this. Take it back, or let the agent finish.";
+const WORKED: &str = "The character cannot be built like this. Before its last changes, the work of the agent could be.";
 /// The answer is there.
 const READY: &str = "Ready";
 
@@ -105,6 +106,8 @@ enum Wish {
     Finish(usize),
     /// Only what was meant stays, and the other clips are as before.
     Only(usize),
+    /// The last files of this message that build.
+    Worked(usize),
     /// It is to be something else.
     Become(Being),
     Show(Arc<Picture>),
@@ -1144,6 +1147,7 @@ impl Chat {
             Wish::Again(i) => self.once_again(i, document),
             Wish::Finish(i) => self.let_it_finish(i, document, ui.ctx()),
             Wish::Only(i) => self.keep_only(i, document, ui.ctx()),
+            Wish::Worked(i) => self.use_what_worked(i, document),
             Wish::Become(being) => self.become_another(being, document, ui.ctx()),
             Wish::GoOn => self.go_on(document, ui.ctx()),
             Wish::TryAgain => self.try_again(document, ui.ctx()),
@@ -1774,10 +1778,11 @@ fn changed(
     let inner = wide - 2.0 * PAD;
     let p = ui.painter().clone();
     // Work that cannot be built is no result: nothing is told of it, and there is nothing to keep.
+    let worked = c.what_worked(document).is_some();
     let unfinished = (c.state != State::Back && c.is_unfinished()).then(|| Told {
         title: "Not finished".into(),
         clip: None,
-        rows: vec![changed::said(UNFINISHED)],
+        rows: vec![changed::said(if worked { WORKED } else { UNFINISHED })],
     });
     // It was about one clip, and others look different too.
     let also = c
@@ -1837,6 +1842,7 @@ fn changed(
         10.0 + look::BUTTON
     };
     let only = also.map(|also| format!("Keep only {}", few(&also.meant)));
+    let only = only.or_else(|| worked.then(|| "Use what worked".into()));
     let buttons = buttons + only.as_ref().map_or(0.0, |_| look::BUTTON + 6.0);
     // A drawing that has begun to move shows itself, and what it is.
     let made = c.asked.as_ref().and_then(|a| a.made.as_ref());
@@ -2010,7 +2016,11 @@ fn changed(
         let r = Rect::from_min_size(pos2(card.left() + PAD, y), vec2(wide, look::BUTTON));
         let weight = if leads { Weight::Solid } else { Weight::Ghost };
         if look::button(ui, r, None, name, weight).clicked() {
-            wish = Some(Wish::Only(i));
+            wish = Some(if worked {
+                Wish::Worked(i)
+            } else {
+                Wish::Only(i)
+            });
         }
         y += look::BUTTON + 6.0;
     }

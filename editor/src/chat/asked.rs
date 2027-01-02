@@ -472,6 +472,8 @@ impl Chat {
         }
         c.told = changed::tell(&before, &after);
         c.broken = super::ends::broken(&after);
+        // What the person has saved may not be in it.
+        c.worked = None;
         (c.before, c.after) = (before, after);
     }
 
@@ -698,6 +700,7 @@ impl Chat {
             state: State::Open,
             mixed: false,
             broken: None,
+            worked: None,
             mended: false,
             also: None,
             asked: Some(asked),

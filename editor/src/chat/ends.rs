@@ -151,6 +151,7 @@ impl Chat {
             return;
         }
         now.before.clone_from(&was.before);
+        now.worked = now.worked.take().or_else(|| was.worked.clone());
         now.told = changed::tell(&now.before, &now.after);
         let nothing = now.before == now.after;
         self.brought = changed::new_move(&now.before, &now.after);
@@ -158,6 +159,25 @@ impl Chat {
             self.items.remove(new);
         }
         self.items.remove(old);
+    }
+
+    /// Goes back to the last files of this message that build. The card is about those then.
+    pub fn use_what_worked(&mut self, item: usize, document: &mut Document) {
+        let Some(Item::Changed(c)) = self.items.get_mut(item) else {
+            return;
+        };
+        document.look_now();
+        let Some(files) = c.what_worked(document).cloned() else {
+            return;
+        };
+        if let Err(text) = document.restore(&files) {
+            return self.fault(text, None);
+        }
+        (c.broken, c.worked) = (None, None);
+        c.told = changed::tell(&c.before, &files);
+        c.after.clone_from(&files);
+        self.brought = changed::new_move(&c.before, &files);
+        self.left = Some(files);
     }
 
     /// Lets the agent go on where it was cut off.
@@ -205,5 +225,12 @@ impl Changed {
     /// Whether this is no result, because nothing can be built from it. Not any more once somebody has mended the files.
     pub fn is_unfinished(&self) -> bool {
         self.broken.is_some() && !self.mended
+    }
+
+    /// The last files that build, as long as nobody has changed anything since the agent was done.
+    pub fn what_worked(&self, document: &Document) -> Option<&[String; 2]> {
+        let as_left = document.on_disk() == self.after.each_ref() && !document.unsaved();
+        let worked = self.worked.as_ref().filter(|_| as_left && !self.mixed);
+        worked.filter(|_| self.is_unfinished() && self.state == State::Open)
     }
 }

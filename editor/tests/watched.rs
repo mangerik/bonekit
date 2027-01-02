@@ -631,6 +631,51 @@ fn what_finishes_a_wish_for_everything_is_about_everything() {
     test.gone();
 }
 
+/// The agent breaks its own work at the end. What it had before that is not lost.
+#[test]
+fn what_worked_before_the_last_change_can_be_used() {
+    let mut test = Test::open("worked");
+    std::fs::write(test.folder.with_file_name("stubborn"), "").unwrap();
+    let [text, drawing] = test.disk();
+    let half = |text: &str| format!("{text}\n[clip.half]\nbones = 1\n");
+    let good = longer(&text);
+    test.writes([&good, &drawing]);
+    test.writes([&half(&good), &drawing]);
+    test.ends();
+    test.window.press("Chat");
+    test.window.run(3);
+    assert_eq!((test.said("Not finished"), test.said("Keep")), (1, 0));
+    test.window.picture("use-what-worked");
+    test.window.press("Use what worked");
+    test.window.settle();
+    assert_eq!(test.disk(), [good.clone(), drawing.clone()]);
+    assert_eq!((test.said("Not finished"), test.said("Keep")), (0, 1));
+    test.window.press("Take back");
+    test.window.settle();
+    assert_eq!(test.disk(), [text.clone(), drawing.clone()]);
+
+    // Somebody has changed the files since, and that would be lost.
+    test.asks_for("Grow");
+    test.writes([&good, &drawing]);
+    test.writes([&half(&good), &drawing]);
+    test.ends();
+    test.window.press("Chat");
+    test.window.run(3);
+    assert_eq!(test.said("Use what worked"), 1);
+    let more = half(&good) + "# more\n";
+    std::fs::write(test.folder.join(FILES[0]), &more).unwrap();
+    test.wait(|t| t.said("Use what worked") == 0);
+    assert_eq!(test.disk()[0], more);
+
+    // Nothing of it ever worked.
+    std::fs::write(test.folder.join(FILES[0]), &text).unwrap();
+    test.wait(|t| t.said("Not finished") == 0);
+    test.writes_for("Grow hurt", [&half(&text), &drawing]);
+    assert_eq!(test.said("Not finished"), 1);
+    assert_eq!(test.said("Use what worked"), 0);
+    test.gone();
+}
+
 /// A later message breaks the files again. That is its own work, and not that of the one before.
 #[test]
 fn what_somebody_has_mended_by_hand_stays_mended() {
