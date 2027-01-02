@@ -271,6 +271,53 @@ fn a_changed_part_stays_or_the_person_is_asked() {
     test.gone();
 }
 
+/// The person has made a movement quicker, and the agent has given the old one another key at its end. Joined entry by
+/// entry no character could be built from that.
+#[test]
+fn what_does_not_work_together_is_asked_about() {
+    for answer in ["Keep mine", "Take the agent's"] {
+        let mut test = Test::open("together");
+        test.adds_a_nod();
+        test.ends();
+        test.ask();
+        let [text, drawing] = test.disk();
+        test.window.press("Design");
+        test.window.settle();
+        test.window.press("Quick");
+        test.window.settle();
+        test.saves();
+        let mine = test.disk()[0].clone();
+        let nod = |text: &str| {
+            text[text.rfind("[clip.nod").unwrap()..]
+                .trim_end()
+                .to_string()
+        };
+        let old = nod(&text);
+        let length = old.split_once("length = ").unwrap().1;
+        let length = length.lines().next().unwrap();
+        assert_ne!(nod(&mine), old);
+        let more = format!("\"root.scale\" = [[0, [1, 1]], [{length}, [1.1, 0.9]]]");
+        let theirs = format!("{}\n{more}\n", longer(&text).trim_end());
+        test.writes([&theirs, &drawing]);
+        assert!(test.said("do not work together: nod. Which one") > 0);
+        test.window.picture("watched-together");
+        test.window.press(answer);
+        test.window.settle();
+        let now = test.disk();
+        assert_eq!(now, test.here());
+        let whose = if answer == "Keep mine" {
+            &mine
+        } else {
+            &theirs
+        };
+        assert_eq!(nod(&now[0]), nod(whose), "{answer}");
+        // What the agent has done elsewhere is there either way.
+        assert_eq!(longer(&now[0]), now[0]);
+        bonekit_core::compile_text("kirana", &now[0], &now[1]).unwrap();
+        test.gone();
+    }
+}
+
 #[test]
 fn a_shape_that_was_changed_and_saved_stays_too() {
     let mut test = Test::open("shape");

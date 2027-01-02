@@ -7,8 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use bonekit_core::Scene;
 use toml::{Table, Value};
 
-use super::Document;
+use super::fits::{self, Files};
 use super::request::{free_name, joined};
+use super::{Document, FILES};
 use crate::colours;
 use crate::text::{NAMED, Outline};
 
@@ -76,6 +77,8 @@ pub struct Sides {
     disk: String,
     /// That of the person was saved already, while an agent was at work.
     pub(super) saved: bool,
+    /// Each version is whole, and with both changes in it the character could not be built.
+    pub(super) unfit: bool,
     less: Less,
 }
 
@@ -186,17 +189,24 @@ pub(super) fn with_entry(text: &str, mine: &str, section: &str, name: &str) -> O
 }
 
 /// `text` with this entry, or this whole section, as `mine` has it.
-fn with_own(text: &str, mine: &str, section: &str, name: Option<&str>) -> Option<String> {
+pub(super) fn with_own(
+    text: &str,
+    mine: &str,
+    section: &str,
+    name: Option<&str>,
+) -> Option<String> {
     let (there, own) = (block(text, section), block(mine, section));
     if let (Some(_), Some(_), Some(name)) = (there, own, name) {
         return with_entry(text, mine, section, name);
     }
     let mut out = text.to_string();
-    if let Some((start, lines)) = there {
-        out.replace_range(start..start + lines.len(), "");
-    }
-    if let Some((_, lines)) = own {
-        append(&mut out, lines);
+    let own = own.map(|(_, lines)| lines);
+    match (there, own) {
+        (Some((start, lines)), _) => {
+            out.replace_range(start..start + lines.len(), own.unwrap_or_default());
+        }
+        (None, Some(own)) => append(&mut out, own),
+        (None, None) => {}
     }
     Some(out)
 }
@@ -258,6 +268,7 @@ pub(super) fn beside(base: &str, mine: &str, theirs: &str) -> Result<String, Box
         theirs: parted.theirs,
         disk: theirs.into(),
         saved: false,
+        unfit: false,
         less: Default::default(),
     }))
 }
@@ -720,7 +731,8 @@ impl Watched {
                 Some(Came::Back(text, ..)) => text,
                 Some(_) => return None,
             };
-            Some([text, shapes])
+            let files = [text, shapes];
+            fits::holds(&files, [&self.mine, from]).then_some(files)
         };
         // What the person has put back or taken out during the message is not the agent's.
         let [old, sent] = [&self.earlier, &self.sent];
@@ -857,6 +869,129 @@ impl Document {
         Some(text)
     }
 
+    /// These files have come, and nothing has become of them yet. Where they go with what the person has changed, entry
+    /// by entry, but not as a whole, the person is asked. Gives for each file whether it is in that question.
+    pub(super) fn asks_if_unfit(&mut self, disk: &Files) -> [bool; 2] {
+        let saves = |w: &&Watched| w.changed() != [false; 2];
+        let watched = self.watched.as_ref().filter(saves);
+        let here = [&self.text, &self.drawing];
+        if watched.is_none() && (here == self.on_disk() || here == disk.each_ref()) {
+            return [false; 2];
+        }
+        // What was asked about has more in it than the window: what had come by then.
+        let asked = |i: usize| self.clash.as_ref()?.files[i].as_ref();
+        let window = [0, 1].map(|i| match (watched, asked(i)) {
+            (Some(_), Some(sides)) if !sides.saved => sides.mine.clone(),
+            _ => here[i].clone(),
+        });
+        // What is there as the person has saved it is not what the agent has: that may still count on something else.
+        let theirs = [0, 1].map(|i| match watched {
+            Some(w) if disk[i] == w.mine[i] => w.knows[i].clone(),
+            _ => disk[i].clone(),
+        });
+        let base = [&self.saved, self.drawn_from()];
+        // With that of the person where both have changed the same, and with the other one. A drawing that cannot be read
+        // is left to what comes after this.
+        let mut readable = true;
+        let mut both = |own: &Files| -> Option<[Files; 2]> {
+            let mut out = [own.clone(), own.clone()];
+            for i in 0..2 {
+                let came = match watched {
+                    Some(w) if disk[i] == w.mine[i] => continue,
+                    _ if theirs[i] == own[i] => continue,
+                    Some(w) => match w.came(i, &own[i], &theirs[i]) {
+                        Came::Whole(_) => Some([&theirs[i], &theirs[i]].map(String::clone)),
+                        Came::Back(text, ..) => Some([text.clone(), text]),
+                        Came::Both(p) => Some([p.mine, p.theirs]),
+                        Came::Broken => None,
+                    },
+                    None if own[i] == *base[i] => Some([&theirs[i], &theirs[i]].map(String::clone)),
+                    None if i == 0 => Some(match beside(base[0], &own[0], &theirs[0]) {
+                        Ok(text) => [text.clone(), text],
+                        Err(sides) => [sides.mine, sides.theirs],
+                    }),
+                    None => joined(base[1], &own[1], &theirs[1], bonekit_core::merge)
+                        .map(|(text, _)| [text.clone(), text]),
+                };
+                match came {
+                    Some([a, b]) => (out[0][i], out[1][i]) = (a, b),
+                    None if i == 1 => readable = false,
+                    None => return None,
+                }
+            }
+            Some(out)
+        };
+        let Some(ways) = both(&window) else {
+            return [false; 2];
+        };
+        let split = |own: &Files, [a, b]: &[Files; 2]| {
+            let mut theirs = theirs.clone();
+            if Scene::read(&theirs[1], None).is_err() {
+                theirs[1].clone_from(&own[1]);
+            }
+            fits::apart(own, &theirs, [a, b])
+        };
+        let found = split(&window, &ways).or_else(|| {
+            // What is not saved yet may hide it, and the files get only what is saved.
+            let saved = &watched.filter(|w| w.mine != window)?.mine;
+            let [_, other] = split(saved, &both(saved)?)?;
+            Some([ways[0].clone(), other])
+        });
+        let Some([mine, other]) = found else {
+            return [false; 2];
+        };
+        let saved = watched.is_some();
+        let own = said(&window[0]).unwrap_or_default();
+        let less = |w: &Watched| -> Less {
+            let now = said(&mine[0]).unwrap_or_default();
+            let data = w.data.iter();
+            let data = data.map(|o| without(&now, &own, o, &BTreeMap::new()));
+            let drawing = w.drawing.iter().map(|o| {
+                let text = joined(&window[1], o, &mine[1], bonekit_core::merge);
+                text.map_or_else(|| o.clone(), |t| t.0)
+            });
+            (data.collect(), drawing.collect())
+        };
+        let less = watched.map(less).unwrap_or_default();
+        let asks = [0, 1].map(|i| {
+            let all = [here[i], &mine[i], &other[i]];
+            (i == 0 || readable) && all.iter().any(|t| **t != disk[i])
+        });
+        for i in (0..FILES.len()).filter(|i| asks[*i]) {
+            let names = match i {
+                _ if mine[i] == other[i] => vec![],
+                0 => fits::names(&mine[0], &other[0], shown),
+                _ => differ(1, &mine[1], &other[1]),
+            };
+            self.clash.get_or_insert_default().files[i] = Some(Sides {
+                names,
+                mine: mine[i].clone(),
+                theirs: other[i].clone(),
+                disk: disk[i].clone(),
+                saved,
+                unfit: true,
+                less: less.clone(),
+            });
+            if saved {
+                match i {
+                    0 => self.saved.clone_from(&disk[0]),
+                    _ => self.saved_drawing.clone_from(&disk[1]),
+                }
+            }
+            if let Some(watched) = &mut self.watched {
+                if disk[i] != watched.mine[i] {
+                    watched.knows[i].clone_from(&disk[i]);
+                }
+                if !saved {
+                    watched.agreed(i, &disk[i]);
+                }
+            }
+        }
+        let aside = self.to_put_aside();
+        self.aside.write(aside);
+        asks
+    }
+
     /// The window keeps what the person has, and the disk has the other one.
     fn ask_about(&mut self, i: usize, theirs: String, parted: Parted<Less>) {
         self.clash.get_or_insert_default().files[i] = Some(Sides {
@@ -865,6 +1000,7 @@ impl Document {
             theirs: parted.theirs,
             disk: theirs.clone(),
             saved: true,
+            unfit: false,
             less: parted.less,
         });
         match i {

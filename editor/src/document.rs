@@ -1,5 +1,6 @@
 //! The character that is open: its files, the last good result of compiling them, and what is wrong with them.
 
+mod fits;
 pub mod only;
 mod request;
 mod watched;
@@ -216,6 +217,11 @@ impl Clash {
         let all = self.files.iter().flatten().filter(|s| !s.names.is_empty());
         let all: Vec<String> = all.map(|s| watched::few(&s.names)).collect();
         all.join(", ")
+    }
+
+    /// Whether both versions are whole and only do not go together.
+    pub fn is_unfit(&self) -> bool {
+        self.files.iter().flatten().any(|s| s.unfit)
     }
 
     /// Whether an agent has changed what was saved here while it worked.
@@ -556,6 +562,8 @@ impl Document {
             }
         }
         let number = self.place.number;
+        // What is changed in one file may need what the other one said then.
+        let any = texts != self.on_disk();
         let names = left_over(number).into_iter().zip(base(number));
         let from = [&self.saved, self.drawn_from()];
         let all = names.zip(texts.into_iter().zip(self.on_disk().into_iter().zip(from)));
@@ -563,7 +571,7 @@ impl Document {
             let put = |name: String, text: &String| {
                 (self.path.join(name), (text != saved).then(|| text.clone()))
             };
-            let was = (self.path.join(old), (text != saved).then(|| from.clone()));
+            let was = (self.path.join(old), any.then(|| from.clone()));
             [was, put(new, text)]
         });
         all.collect()
@@ -610,21 +618,27 @@ impl Document {
         let [old_text, old_drawing] = base(self.place.number).map(read);
         self.aside.lies = text.is_some() || drawing.is_some();
         let before = self.revision;
+        let now = self.on_disk().map(String::clone);
+        // The files may be others since, such as from an agent that went on in another window.
+        let drawing = drawing.or_else(|| old_drawing.clone().filter(|_| self.aside.lies));
+        let text = text.or_else(|| old_text.clone().filter(|_| self.aside.lies));
         if let Some(drawing) = drawing {
             self.draw(drawing);
             self.end_gesture();
-            // The file may be another one since, such as from an agent that went on in another window.
-            if let Some(old) = old_drawing.filter(|old| *old != self.saved_drawing) {
-                let now = std::mem::replace(&mut self.saved_drawing, old);
-                self.take_drawing(now, false);
-            }
+            self.saved_drawing = old_drawing.unwrap_or_else(|| now[1].clone());
         }
         if let Some(text) = text {
             self.edit(text);
-            if let Some(old) = old_text.filter(|old| *old != self.saved) {
-                let now = std::mem::replace(&mut self.saved, old);
-                self.take_text(now);
-            }
+            self.end_gesture();
+            self.saved = old_text.unwrap_or_else(|| now[0].clone());
+        }
+        let asks = self.asks_if_unfit(&now);
+        let [text, drawing] = now;
+        if !asks[1] && drawing != self.saved_drawing {
+            self.take_drawing(drawing, false);
+        }
+        if !asks[0] && text != self.saved {
+            self.take_text(text);
         }
         if self.revision != before {
             let more = self.notice.take().map(|n| format!(". {n}"));
@@ -723,25 +737,33 @@ impl Document {
             self.first_drawing.clone_from(&drawing);
         }
         let before = [self.text.clone(), self.drawing.clone()];
+        let asks = match first {
+            true => [false; 2],
+            false => self.asks_if_unfit(&[text.clone(), drawing.clone()]),
+        };
         // An agent may have written a file without what the person has saved meanwhile.
-        let drawing = match drawing == self.saved_drawing {
+        let drawing = match asks[1] || drawing == self.saved_drawing {
             true => None,
             false => self.with_saved(1, drawing),
         };
+        let asked = |d: &Document, i: usize| {
+            let sides = d.clash.as_ref().and_then(|c| c.files[i].as_ref());
+            !asks[i] && sides.is_some_and(|sides| !sides.saved)
+        };
+        // What is still in question is asked again with what has come.
+        if asked(self, 1) {
+            self.asks_no_more(1);
+        }
         if let Some(drawing) = drawing {
             self.take_drawing(drawing, first);
         }
-        let text = match text == self.saved {
-            true => {
-                // It is as it was before the question, so there is nothing to choose.
-                let asks = self.clash.as_ref().and_then(|c| c.files[0].as_ref());
-                if asks.is_some_and(|sides| !sides.saved) {
-                    self.asks_no_more(0);
-                }
-                None
-            }
+        let text = match asks[0] || text == self.saved {
+            true => None,
             false => self.with_saved(0, text),
         };
+        if asked(self, 0) {
+            self.asks_no_more(0);
+        }
         match text {
             Some(text) if first => {
                 self.saved.clone_from(&text);

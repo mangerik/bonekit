@@ -3560,15 +3560,17 @@ impl App {
                 _ => "Two versions of character.toml",
             };
             let about = clash.map(Clash::about).unwrap_or_default();
-            let (why, take) = match clash.is_some_and(Clash::is_about_saved) {
-                true => (
-                    "An agent has changed what you saved while it worked",
-                    "Take the agent's",
-                ),
-                false => (
-                    "Another program saved the file while you changed the same here",
-                    "Take the file",
-                ),
+            let saved = clash.is_some_and(Clash::is_about_saved);
+            let why = match (saved, clash.is_some_and(Clash::is_unfit)) {
+                (true, false) => "An agent has changed what you saved while it worked",
+                (false, false) => "Another program saved the file while you changed the same here",
+                (true, true) => "What you saved and what an agent wrote do not work together",
+                (false, true) => "Your changes and those of another program do not work together",
+            };
+            let take = if saved {
+                "Take the agent's"
+            } else {
+                "Take the file"
             };
             let text = format!(
                 "{why}: {about}. Which one should go on? All other changes stay either way, and Undo brings yours back if you choose the other one."
