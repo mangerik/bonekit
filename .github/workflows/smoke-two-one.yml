@@ -1,0 +1,24 @@
+name: Smoke test two-one
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-two-one.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+# What is new in alpha.25: two windows, the last files that worked, the small mends, in the packed editor on Linux and Windows.
+jobs:
+  linux:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04], t: ['faces:4'] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build -q --manifest-path smoke/stand/Cargo.toml && cp smoke/stand/target/debug/claude-agent-acp .
+      - run: 't="${{ matrix.t }}"; PART=${t#*:} smoke/gallery.sh ${t%:*}'
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-two-one-${{ strategy.job-index }}-${{ matrix.os }}", path: pictures, retention-days: 1 }
+# try new two-one 1
