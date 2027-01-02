@@ -16,9 +16,9 @@ Our clearest ones have 70 to 150 shapes and 30 to 55 colours; a flat mascot 35 a
 
 `bonekit new hero` stands, walks, runs, jumps and strikes, and has every joint. **Keep its names, its joints and the order of its parts**, and redraw part after part around the same joints. So all movements work from the first minute. Arm and leg are drawn once and used twice, the far one darker. For a mascot `bonekit new pip --mascot`.
 
-**Draw at once, in four edits, each of which builds.** An answer has a limit, and your thoughts count in it. Whoever thinks the whole fox out and writes it in one answer is cut off in the middle, and **nothing** is saved. So no coordinates in your thoughts, at most 50 lines of drawing in one answer, and the next picture corrects it:
+**Draw at once, in four edits, each of which builds.** An answer has a limit, and your thoughts count in it. Whoever thinks the whole fox out first is cut off, and **nothing** is saved. No coordinates in your thoughts, at most 50 lines in one answer, and the next picture corrects it:
 
-1. body and head, with the sign in its rough shape: replace these two groups and nothing else. Look, small.
+1. only the group `head`: skull, ears, snout, 12 lines. Then the group `body` with the sign, rough. Look, small.
 2. the face: eyes, lids, brows, `smile`, `mouth`, with their lines in `[face]`, `[eyes]`, `[face_parts]`. Look, large.
 3. arm, leg, tail, ears. `walk,attack` on one sheet.
 4. one clip only it would do, and a correction of the worst that you saw.
