@@ -150,6 +150,9 @@ fn a_clip_has_its_face_large_and_questions_beside_the_picture() {
         assert_eq!(size(&out), wanted, "{options}");
         assert_eq!(text.contains("has the face, large"), face, "{options}");
         assert!(text.contains("answer from the picture"), "{text}");
+        // One moment does not show the end, and whoever is asked for it looks once more for nothing.
+        let one = options.ends_with("--moments 1");
+        assert_eq!(text.contains("Does the end"), !one, "{options}");
     }
     // Nothing to answer where nothing was painted, or where no clip was asked for.
     let (_, text, _) = look(&["characters/_mascot", "--clip", "cheer"]);
