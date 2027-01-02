@@ -26,6 +26,7 @@
 ```svg
 <linearGradient id="coat" x2="0" y2="1"><stop offset="0" stop-color="#6FA3D8"/><stop offset="1" stop-color="#3F6FB5"/></linearGradient>
 <g id="body" data-line="8">
+<path id="neck" fill="#C97A48" stroke="#3B1426" stroke-width="12" d="M180 250H228V330H180Z"/>
 <path id="body_s" d="M150,320C188,296,246,300,262,336C276,400,282,470,268,526C238,548,176,546,146,522C134,450,132,384,150,320Z" fill="url(#coat)"/>
 <clipPath id="body_c"><use href="#body_s"/></clipPath>
 <g clip-path="url(#body_c)">

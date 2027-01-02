@@ -2,6 +2,7 @@
 //! show only when the character moves, and drawings that were taken from an example.
 
 mod apart;
+mod face;
 mod others;
 pub mod paint;
 
@@ -28,6 +29,8 @@ const SUNK: f32 = 0.16;
 const OVER: f32 = 0.03;
 /// More colours than this make a small drawing restless.
 const COLOURS: usize = 8;
+/// A smile that is there for this much of a clip was forgotten. One that goes or comes in it tells a story.
+const KEPT: f64 = 0.9;
 
 /// Words of which only the attribute was changed, as an agent may do that does not know better.
 pub fn undrawn(folder: &Path, drawing: &str) -> Vec<Problem> {
@@ -116,12 +119,29 @@ pub fn find(
             );
             add(name, "seen-everywhere", open, text);
         }
+        let looks = (clip.length / STEP) as usize;
+        let seconds: Vec<f64> = (0..=looks).map(|n| n as f64 * STEP).collect();
+        if face::is_grim(name) {
+            let (mut smiled, mut mouths) = (0, vec![]);
+            run(c, i, &seconds, false, |_, pose, _| {
+                let seen = face::smiles(c, pose);
+                if !seen.is_empty() {
+                    (smiled, mouths) = (smiled + 1, seen);
+                }
+            });
+            if f64::from(smiled) >= seconds.len() as f64 * KEPT {
+                let text = format!(
+                    "[{}]: the mouth ({}) smiles in it from beginning to end. Draw another mouth beside it, hide that one in [rest], and change the two in this clip with .show. See it with bonekit look --clip {name}",
+                    section(name),
+                    mouths.join(", ")
+                );
+                add(name, "still-smiles", mouths, text);
+            }
+        }
         let Some(apart) = &mut apart else {
             continue;
         };
         let air = in_the_air(c, i);
-        let looks = (clip.length / STEP) as usize;
-        let seconds: Vec<f64> = (0..=looks).map(|n| n as f64 * STEP).collect();
         let mut worst = (ground + height * SUNK, None);
         run(c, i, &seconds, false, |t, pose, _| {
             let moved = moved(c, pose);
@@ -150,6 +170,22 @@ pub fn find(
     for (clip, parts, text) in apart.iter().flat_map(Apart::found) {
         let text = format!("[{}]: {text}", section(clip));
         add(clip, "comes-off", parts, text);
+    }
+    if let Some((eyes, open)) = face::open_when_shut(c, &standing) {
+        out.push(Problem {
+            file: data.clone(),
+            line: None,
+            text: format!(
+                "[eyes] {}: shut, with lid = 1, {:.0} of 100 parts of the eye still show. In the drawing lid ends at lid_at and lid_low begins there, each as high and as wide as the eye",
+                eyes.join(", "),
+                open * 100.0
+            ),
+            about: Some(About {
+                code: "lid-too-short",
+                clip: None,
+                part: eyes,
+            }),
+        });
     }
     if let Some(text) = ui.and_then(|b| past_box(c, &moved(c, &standing), b)) {
         out.push(Problem {

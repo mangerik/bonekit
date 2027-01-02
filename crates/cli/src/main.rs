@@ -335,6 +335,12 @@ const FINISHED_SMALL: Count = Count {
     colours: 25,
 };
 
+/// For a mascot that is drawn flat, where more would only be dots.
+const FINISHED_FLAT: Count = Count {
+    shapes: 35,
+    colours: 13,
+};
+
 /// `bonekit-ai` knows its model, and sets this for the small ones.
 fn is_small() -> bool {
     std::env::var_os("BONEKIT_SMALL_MODEL").is_some()
@@ -439,6 +445,9 @@ fn looked(order: &Order, built: &Character) -> Result<look::Seen, String> {
     }
     if hints.is_empty() {
         seen.words += "check finds no mistakes and no hints\n";
+    }
+    if let Some(asked) = &seen.asked {
+        seen.words += &format!("{asked}\n");
     }
     Ok(seen)
 }

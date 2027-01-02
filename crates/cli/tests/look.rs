@@ -5,6 +5,7 @@
 #![allow(clippy::disallowed_types)]
 
 use std::fmt::Write;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -129,6 +130,105 @@ fn several_clips_stand_on_one_sheet_that_is_not_shrunk() {
         let (code, _, errors) = look(&words);
         assert_eq!(code, Some(0), "{options}: {errors}");
         assert_eq!(size(&out), wanted, "{options}");
+    }
+}
+
+#[test]
+fn a_clip_has_its_face_large_and_questions_beside_the_picture() {
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("face.png");
+    let place = out.to_str().unwrap();
+    for (options, wanted, face) in [
+        ("_mascot --clip cheer", [1280, 960], true),
+        ("_mascot --clip cheer --moments 1", [320, 320], false),
+        // A thing without a face.
+        ("_loader --clip done --moments 4", [1280, 320], false),
+    ] {
+        let folder = format!("characters/{options}");
+        let words: Vec<&str> = folder.split(' ').chain(["-o", place]).collect();
+        let (code, text, errors) = look(&words);
+        assert_eq!(code, Some(0), "{options}: {errors}");
+        assert_eq!(size(&out), wanted, "{options}");
+        assert_eq!(text.contains("has the face, large"), face, "{options}");
+        assert!(text.contains("answer from the picture"), "{text}");
+        // One moment does not show the end, and whoever is asked for it looks once more for nothing.
+        let one = options.ends_with("--moments 1");
+        assert_eq!(text.contains("Does the end"), !one, "{options}");
+    }
+    // Nothing to answer where nothing was painted, or where no clip was asked for.
+    let (_, text, _) = look(&["characters/_mascot", "--clip", "cheer"]);
+    assert!(!text.contains("the picture"), "{text}");
+    let (_, text, _) = look(&["characters/_mascot", "-o", place]);
+    assert!(!text.contains("answer from"), "{text}");
+}
+
+/// Whoever is asked for the mouth of a loader draws one, and nobody wanted it.
+#[test]
+fn only_what_a_character_has_is_asked_for() {
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("asked.png");
+    let all = ["the mouth", "the brows", "over the face", "a limb"];
+    for (name, clip, wanted) in [
+        ("_mascot", "cheer", [true; 4]),
+        ("_template", "walk", [false, false, false, true]),
+        ("_switch", "click", [false, false, true, false]),
+        ("_loader", "done", [false; 4]),
+    ] {
+        let folder = format!("characters/{name}");
+        let (_, text, _) = look(&[&folder, "--clip", clip, "-o", out.to_str().unwrap()]);
+        let (_, asked) = text.split_once("answer from the picture").unwrap();
+        assert_eq!(
+            all.map(|one| asked.contains(one)),
+            wanted,
+            "{name}: {asked}"
+        );
+    }
+}
+
+/// A flat mascot has no `[face]`, and in the strongest moment only the mouth of the recipe.
+#[test]
+fn a_mouth_of_the_recipe_is_a_face_too() {
+    let temp = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let (folder, out) = (temp.join("laughs"), temp.join("laughs.png"));
+    fs::create_dir_all(&folder).unwrap();
+    for file in ["drawing.svg", "character.toml"] {
+        let template = root().join("characters/_template").join(file);
+        fs::write(folder.join(file), fs::read(template).unwrap()).unwrap();
+    }
+    for (file, from, to) in [
+        (
+            "drawing.svg",
+            "</svg>",
+            r##"<path id="eyes" d="M180 196h10v16h-10ZM220 196h10v16h-10Z" fill="#3A1B2E"/><path id="laugh" d="M180 230Q205 240 230 230Q228 262 205 262Q182 262 180 230Z" fill="#3A1B2E"/></svg>"##,
+        ),
+        (
+            "character.toml",
+            "arm_near = {",
+            "eyes = { bone = \"head\" }\nlaugh = { bone = \"head\" }\narm_near = {",
+        ),
+        (
+            "character.toml",
+            "[parts]",
+            "[rest]\n\"laugh.show\" = 0\n[clip.glad]\nlength = 1.0\n\"eyes.show\" = 0\n\"laugh.show\" = 1\n[parts]",
+        ),
+    ] {
+        let text = fs::read_to_string(folder.join(file)).unwrap();
+        fs::write(folder.join(file), text.replacen(from, to, 1)).unwrap();
+    }
+    let place = [
+        folder.to_str().unwrap(),
+        "--clip",
+        "glad",
+        "-o",
+        out.to_str().unwrap(),
+    ];
+    for (moments, wanted) in [
+        ("8", [1280, 960]),
+        ("20", [1600, 1280 + 320]),
+        ("25", [1600, 1600]),
+    ] {
+        let (code, _, errors) = look(&[&place[..], &["--moments", moments]].concat());
+        assert_eq!(code, Some(0), "{errors}");
+        // A sheet that is as high as most models see has no room for one more row.
+        assert_eq!(size(&out), wanted, "{moments}");
     }
 }
 

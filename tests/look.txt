@@ -29,7 +29,7 @@ nod 0.40: on the ground
 talk 0.80: on the ground
 check finds no mistakes and no hints
 
-[_mascot --clip cheer --moments 6 --joints] a76b93f05e8af5ed
+[_mascot --clip cheer --moments 6 --joints] 012fb027f42bd8ba
 _mascot. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 706.
 cheer 0.00: on the ground
   root [240, 700]  body [240, 650]  head [241, 441]  leaf_l1 [241, 192]  leaf_l2 [198, 120]  leaf_r1 [247, 192]  leaf_r2 [290, 131]  arm_l1 [185, 477]  arm_l2 [165, 537]  arm_r1 [297, 477]  arm_r2 [316, 538]
@@ -43,7 +43,9 @@ cheer 1.28: on the ground
   root [240, 700]  body [240, 655]  head [243, 445]  leaf_l1 [235, 195]  leaf_l2 [185, 128]  leaf_r1 [241, 195]  leaf_r2 [271, 126]  arm_l1 [187, 481]  arm_l2 [144, 433]  arm_r1 [298, 482]  arm_r2 [342, 435]
 cheer 1.60: on the ground
   root [240, 700]  body [240, 654]  head [242, 442]  leaf_l1 [222, 190]  leaf_l2 [186, 113]  leaf_r1 [228, 190]  leaf_r2 [274, 130]  arm_l1 [186, 477]  arm_l2 [163, 538]  arm_r1 [298, 479]  arm_r2 [319, 539]
+The last row of the picture has the face, large.
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? If that is a feeling, does the mouth show it too, and do the brows? Is something over the face that should not be there? Is a limb too long, or off the body? Does the end lead back to the beginning, if it should? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
 [_switch --clip click --moments 6 --joints] 53fa93f807a42099
 _switch. Numbers are units of drawing.svg. Its box is [0, 0, 240, 128], and fills the element of a page.
@@ -62,6 +64,7 @@ click 0.56: x from 4 to 236, y from 4 to 124
 click 0.70: x from 4 to 236, y from 4 to 124, hidden: eyes
   root [120, 64]  lit [120, 64]  knob [64, 64]  petals [64, 64]
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? Is something over the face that should not be there? Does the end lead back to the beginning, if it should? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
 [_switch] 15d8c3adc6805e3f
 _switch. Numbers are units of drawing.svg. Its box is [0, 0, 240, 128], and fills the element of a page.
@@ -85,6 +88,7 @@ state.on 0.50: x from 4 to 236, y from 4 to 124
 state.on 0.67: x from 4 to 236, y from 4 to 124, hidden: middle
 state.on 0.84: x from 4 to 236, y from 4 to 124, hidden: middle
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? Does the end lead back to the beginning, if it should? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
 [_switch --clip state.hover,state.press,click --moments 4] 30f96fe4567fa389
 _switch. Numbers are units of drawing.svg. Its box is [0, 0, 240, 128], and fills the element of a page.
@@ -103,6 +107,7 @@ click 0.23: x from 4 to 236, y from 4 to 124
 click 0.47: x from 4 to 236, y from 4 to 124
 click 0.70: x from 4 to 236, y from 4 to 124, hidden: eyes
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? Is something over the face that should not be there? Does the end lead back to the beginning, if it should? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
 [_loader] 02a543e979677c03
 _loader. Numbers are units of drawing.svg. Its box is [0, 0, 240, 240], and fills the element of a page.
@@ -118,6 +123,7 @@ done 0.47: x from 53 to 182, y from 13 to 232
 done 0.93: x from 57 to 201, y from 34 to 232
 done 1.40: x from 46 to 204, y from 34 to 232
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? Does the end lead back to the beginning, if it should? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
 [oren] d95292da9f87b7b4
 oren. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 712.
@@ -257,7 +263,7 @@ attack2 0.39: reaches 40 lower than standing, hidden: petirB petirC flareA flare
 hiss 0.52: on the ground, hidden: medan petirA petirB petirC flareA flareB flareC cinders muatan gelombang hantaman percikan tongue
 check finds no mistakes and no hints
 
-[kirana --clip attack --moments 12] b825152d73f82944
+[kirana --clip attack --moments 12] 7bbb1617393144c7
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
 never in view: staff_far plaster_far mouth_ouch mouth_weak
 attack 0.00: on the ground, hidden: staff
@@ -272,7 +278,9 @@ attack 0.45: reaches 8 lower than standing, foot ln 7 up, hidden: staff_back
 attack 0.51: on the ground, foot ln 17 up, hidden: staff_back
 attack 0.56: 4 above the ground, hidden: staff
 attack 0.62: on the ground, hidden: staff
+The last row of the picture has the face, large.
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? If that is a feeling, does the mouth show it too, and do the brows? Is something over the face that should not be there? Is a limb too long, or off the body? Does the end lead back to the beginning, if it should? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
 [kirana --clip walk,run,attack,defeated] a2b916dab6b3f7bd
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
@@ -298,6 +306,7 @@ defeated 0.57: reaches 25 lower than standing, hidden: staff mouth mouth_ouch
 defeated 0.86: reaches 26 lower than standing, hidden: staff mouth mouth_weak, effect dizzy
 defeated 1.15: reaches 26 lower than standing, hidden: staff mouth mouth_ouch, effect dizzy
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? If that is a feeling, does the mouth show it too, and do the brows? Is something over the face that should not be there? Is a limb too long, or off the body? Does the end lead back to the beginning, if it should? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
 [kirana --clip walk --moments 1 --size 900 --joints] 673c7aa88ee53cb9
 kirana. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 713.
@@ -305,8 +314,9 @@ never in view: staff_far staff plaster_far mouth_ouch mouth_weak
 walk 1.06: reaches 11 lower than standing, foot ln 9 up
   root [415, 700]  hips [427, 540]  chest [431, 485]  neck [456, 415]  head [463, 382]  pt1 [358, 190]  pt2 [320, 158]  pt3 [274, 133]  pt4 [222, 124]  tf1 [483, 136]  tf2 [471, 103]  rk1 [342, 250]  rk2 [311, 234]  rk3 [278, 227]  lk1 [371, 279]  lk2 [353, 320]  pack [376, 416]  lp1 [273, 418]  st1 [377, 531]  st2 [361, 559]  st3 [333, 575]  an_u [406, 431]  an_l [421, 486]  an_h [466, 494]  staff [488, 493]  af_u [485, 440]  af_l [444, 481]  af_h [429, 524]  staff_far [419, 542]  ln_u [408, 542]  ln_l [433, 606]  ln_f [383, 627]  lf_u [447, 536]  lf_l [488, 593]  lf_f [475, 644]
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? If that is a feeling, does the mouth show it too, and do the brows? Is something over the face that should not be there? Is a limb too long, or off the body? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
-[jalak --clip attack_air --moments 4 --left --joints] 64f12fed96b46f70
+[jalak --clip attack_air --moments 4 --left --joints] 9eda3d5287da1920
 jalak, facing left. Numbers are units of drawing.svg. The ground is at y = 700, and standing it reaches down to y = 712.
 attack_air 0.00: in the air
   root [300, 700]  body [290, 589]  head [343, 439]  crest1 [339, 266]  crest2 [289, 237]  tail1 [187, 531]  tail2 [112, 542]  wing_n1 [265, 454]  wing_n2 [203, 396]  wing_f1 [375, 452]  wing_f2 [306, 404]  n_u [282, 595]  n_l [257, 625]  n_f [293, 648]  f_u [342, 592]  f_l [316, 622]  f_f [353, 644]
@@ -316,7 +326,9 @@ attack_air 0.31: in the air
   root [300, 700]  body [289, 599]  head [411, 493]  crest1 [446, 337]  crest2 [383, 325]  tail1 [210, 512]  tail2 [131, 485]  wing_n1 [324, 476]  wing_n2 [291, 404]  wing_f1 [437, 516]  wing_f2 [393, 447]  n_u [278, 601]  n_l [251, 629]  n_f [291, 651]  f_u [341, 621]  f_l [304, 640]  f_f [351, 647]
 attack_air 0.46: in the air
   root [300, 700]  body [290, 591]  head [349, 445]  crest1 [348, 275]  crest2 [307, 234]  tail1 [187, 530]  tail2 [110, 523]  wing_n1 [268, 457]  wing_n2 [208, 516]  wing_f1 [381, 459]  wing_f2 [325, 522]  n_u [281, 597]  n_l [255, 625]  n_f [292, 647]  f_u [343, 596]  f_l [314, 623]  f_f [352, 643]
+The last row of the picture has the face, large.
 check finds no mistakes and no hints
+Before you go on, answer from the picture, in words: Does the strongest moment show what the clip is called, also to somebody who sees only the outline? If that is a feeling, does the mouth show it too, and do the brows? Is something over the face that should not be there? Is a limb too long, or off the body? Does the end lead back to the beginning, if it should? If something is wrong in what you changed, mend it and look again. Leave the rest.
 
 [tests/films/square-h264.mp4 --moments 12] baa820fde5694cf7
 tests/films/square-h264.mp4: a film of 1.00 s with 24 pictures of 96 x 64, in H.264.

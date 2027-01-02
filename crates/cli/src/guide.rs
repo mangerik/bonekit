@@ -56,7 +56,7 @@ const RECIPES: [(&str, &str); 9] = [
 ];
 
 /// The recipe for a character as a small model can follow it: smaller edits, a whole face to begin with, and an earlier end.
-/// A large one draws less with it: 59 to 127 shapes instead of 194 to 211, in five runs and three.
+/// A large one draws less with it.
 const CHARACTER_SMALL: &str = include_str!("../../../skills/bonekit/recipes/character-small.md");
 
 /// What takes the place of a topic for a small model.
@@ -338,6 +338,13 @@ mod tests {
         }
     }
 
+    /// Otherwise whoever was asked for a sneeze also redraws the mouth of an older clip.
+    #[test]
+    fn nobody_is_sent_after_an_older_hint() {
+        let line = "no hint left about what you changed; leave older ones";
+        assert!(way_of_working().contains(line), "{line}");
+    }
+
     /// What may not be traced is ours. What a person brings may be, and whose it is they answer for.
     #[test]
     fn the_skill_says_who_answers_for_a_picture() {
@@ -386,18 +393,21 @@ mod tests {
         }
     }
 
-    /// The part in the recipe takes the place of the body in the template.
+    /// The part in the recipe takes the place of the body in the template, and the neck stays.
     #[test]
     fn the_drawing_in_the_recipe_builds() {
-        let text = guide(Some("character")).unwrap();
-        let example = text.split("```svg\n").nth(1).unwrap();
-        let example = example.split("```").next().unwrap();
-        let [(_, drawing), (_, data)] = bonekit_core::TEMPLATE;
-        let from = drawing.find("<g id=\"body\"").unwrap();
-        let end = from + drawing[from..].find("\n</g>").unwrap() + "\n</g>".len();
-        let text = [&drawing[..from], example, &drawing[end..]].concat();
-        let built = bonekit_core::compile_text("skill", data, &text);
-        let problems = built.err().unwrap_or_default();
-        assert!(problems.is_empty(), "{}", problems[0]);
+        for text in [guide(Some("character")).unwrap(), CHARACTER_SMALL.into()] {
+            let example = text.split("```svg\n").nth(1).unwrap();
+            let example = example.split("```").next().unwrap();
+            let [(_, drawing), (_, data)] = bonekit_core::TEMPLATE;
+            let from = drawing.find("<g id=\"body\"").unwrap();
+            let end = from + drawing[from..].find("\n</g>").unwrap() + "\n</g>".len();
+            let neck = |d: &str| d.contains("<path id=\"neck\"");
+            assert!(neck(&drawing[from..end]) && neck(example));
+            let text = [&drawing[..from], example, &drawing[end..]].concat();
+            let built = bonekit_core::compile_text("skill", data, &text);
+            let problems = built.err().unwrap_or_default();
+            assert!(problems.is_empty(), "{}", problems[0]);
+        }
     }
 }
