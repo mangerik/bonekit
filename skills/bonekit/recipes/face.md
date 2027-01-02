@@ -13,14 +13,14 @@ The mouth says the feeling, the brows how strong it is, the body whether one bel
 | laughing | `laugh`: flat top, deep round bottom, a tongue | 2 w, 1.5 w high |
 | surprised | the round `mouth` | 1 w |
 
-For a smile `M322 522Q350 546 378 522`, line 9:
+For a smile `M202 318Q230 342 258 318`, line 9:
 
 ```svg
-<path id="frown" d="M308 548Q350 506 392 548" fill="none" stroke="#0E1730" stroke-width="13" stroke-linecap="round"/>
-<g id="laugh"><path d="M292 508Q350 522 408 508C410 566 384 598 350 598C316 598 290 566 292 508Z" fill="#0E1730"/><path d="M314 572Q350 544 386 572C376 590 364 598 350 598C336 598 324 590 314 572Z" fill="#FF6F7D"/></g>
+<path id="frown" d="M188 344Q230 302 272 344" fill="none" stroke="#3A1B2E" stroke-width="13" stroke-linecap="round"/>
+<g id="laugh"><path d="M172 304Q230 318 288 304C290 362 264 394 230 394C196 394 170 362 172 304Z" fill="#3A1B2E"/><path d="M194 368Q230 340 266 368C256 386 244 394 230 394C216 394 204 386 194 368Z" fill="#FF6F7D"/></g>
 ```
 
-`[face_parts]`: a line like that of `smile`, `frown = { at = [350, 530], depth = [6, 4] }`. `[rest]`: `"frown.show" = 0`. In the clip both change in the same moment, and back:
+`[face_parts]`: a line like that of `smile`, `frown = { at = [230, 326], depth = [6, 4] }`. `[rest]`: `"frown.show" = 0`. In the clip both change in the same moment, and back:
 
 ```toml
 "smile.show" = [[0.0, 1], [0.15, 1], [0.16, 0], [1.75, 0], [1.76, 1]]
@@ -52,22 +52,22 @@ If the mouth is part of a drawn head, make it a part of its own first.
 `recolor` with clip, colour, from and to writes everything. Never change the drawing for it. "Slowly" is 0.7 to 1 s to the full colour. Then hold, and go back before the end:
 
 ```toml
-"body_angry.opacity" = [[0.0, 0], [0.9, 1, -1.8], [1.5, 1], [2.0, 0, -1.8]]
+"body_sad.opacity" = [[0.0, 0], [0.9, 1, -1.8], [1.5, 1], [2.0, 0, -1.8]]
 ```
 
-Give all its `.opacity` lines the same keys. If it shall stay red, say `stay`, and tell the person that the next clip begins in the old colour.
+Give all its `.opacity` lines the same keys. If it shall stay so, say `stay`, and tell the person that the next clip begins in the old colour.
 
-## 4. The whole clip: joy, 1.2 s
+## 4. The whole clip: won, 1.2 s
 
 Crouch, jump, land, settle. The laugh comes **before** the jump.
 
 ```toml
-[clip.happy]
+[clip.won]
 length = 1.2
 "root.scale" = [[0.0, [1, 1]], [0.16, [1.12, 0.86], 0.5], [0.3, [0.92, 1.1], 0.5], [0.46, [1, 1], -1.8], [0.7, [1.16, 0.83], 0.5], [0.84, [0.95, 1.06], -1.8], [1.2, [1, 1], -1.8]]
 "root.pos" = [[0.0, [0, 0]], [0.18, [0, 0]], [0.42, [0, -110], 0.5], [0.66, [0, 0], 2.0], [1.2, [0, 0]]]
 head = [[0.0, 0], [0.16, 4, 0.5], [0.42, -7, 0.5], [0.72, 6, -1.8], [0.95, -3, -1.8], [1.2, 0, -1.8]]
-brow = [[0.0, 0], [0.16, 0.5], [0.36, 3.2, 0.5], [0.95, 3.2], [1.2, 0, -1.8]]
+brow = [[0.0, 0], [0.16, 0.5], [0.36, 2.6, 0.5], [0.95, 2.6], [1.2, 0, -1.8]]
 lid = 0
 ```
 
@@ -75,4 +75,4 @@ lid = 0
 
 ## Look
 
-At 0, at the moment the mouth changes, at the strongest, at the last. Large, once, at the strongest. Cover the colour in your mind: is it still angry?
+At 0, at the moment the mouth changes, at the strongest, at the last. Large, once, at the strongest. Without its colour: is the feeling still there?

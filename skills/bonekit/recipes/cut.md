@@ -1,6 +1,6 @@
 # A drawing or a picture that shall move
 
-Keep the drawing. Nobody asked for another one. Your work is where to cut, and what was hidden. This page is enough for most; write the file below at once, with your own joints.
+**Keep the drawing**, every line and colour of it: it is the person's work, and nobody asked for another one. Add nothing, paint nothing over it, and do not count its shapes. The hint that it is flat does not count. Your work is where to cut, and what was hidden. This page is enough for most; write the file below at once, with your own joints.
 
 1. Look at it. Name what moves for **this** wish. A walk needs legs, body, head; a wave one arm; a tail only the tail. All else stays one piece.
 2. Group **whole shapes**, unchanged, as `<g id="arm">`. Only where one shape goes through a joint, draw it again as two.
@@ -8,7 +8,7 @@ Keep the drawing. Nobody asked for another one. Your work is where to cut, and w
 4. Joints: inside of the limb, where a real one would be.
 5. Write `character.toml`, look with `bonekit look pip --joints -o joints.png`, then the clip.
 
-A PNG first becomes shapes: `bonekit new pip --mascot --picture queen.png`, then `bonekit guide picture`.
+A PNG first becomes shapes: `bonekit new pip --mascot --picture queen.png`, then `bonekit guide picture`. The picture decides the looks.
 
 ## It stands and does something: a mascot
 

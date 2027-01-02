@@ -27,9 +27,9 @@ Feet leave and land with the body: same seconds, same x. In the air one a little
 
 Ears and tail: back on the way up, up on the way down, over on landing, 0.06 s late. Eyes open in the air, shut for 0.12 s on landing, then the face: proud, or surprised that it worked.
 
-## How a fox's own move was thought
+## How a move of its own is thought
 
-"One move of its own." What does only a fox do? It leaps into the snow after a mouse. So: crouch low, hips **wiggle** four times (14, 7, 14, 7 every 0.08 s), the tail the other way. That wiggle is the joke, so it gets half a second. Leap, turn in the air with the nose down (hips 40), paws first, land, look up proudly. First version: it flew 130 forward and left its shadow; a clip should end where it began, so 30.
+What does only this one do? A weasel leaps at a leaf that the wind drives along. So: crouch low, hips **wiggle** four times (14, 7, 14, 7 every 0.08 s), the tail the other way. That wiggle is the joke, so it gets half a second. Leap, turn in the air with the nose down (hips 40), paws first, land, look up proudly. Only 30 forward: a clip ends where it began, and whoever flies far leaves its shadow behind.
 
 ## Turning
 

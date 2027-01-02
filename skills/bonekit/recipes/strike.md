@@ -34,7 +34,7 @@ It disappears at 0.42, before it goes through the ground.
 
 ## How that was thought
 
-"A frog with a stick that can fight." The small one fights with all of himself: hips 26 back, 56 forward, more than the built-in ones. First version: he laughed while striking, because the character smiles at rest. Second: the slash lay over his eyes. Third: good. **Each was seen only in a picture.**
+A small badger cook with a ladle. The small one fights with all of himself: hips 26 back, 56 forward, more than the built-in ones. Two faults wait here, and **only a picture shows them**: whoever smiles at rest laughs while striking, and the slash lies over the eyes.
 
 ## Without arms, or with four legs
 

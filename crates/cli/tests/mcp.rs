@@ -34,8 +34,14 @@ impl Talk {
     }
 
     fn start_with(project: &Path, words: &[&str], modern: bool) -> Talk {
+        Talk::start_as(project, words, modern, None)
+    }
+
+    /// As `bonekit-ai` starts it for a small model.
+    fn start_as(project: &Path, words: &[&str], modern: bool, small: Option<&str>) -> Talk {
         let mut program = Command::new(env!("CARGO_BIN_EXE_bonekit"))
             .args(words)
+            .envs(small.map(|name| (name, "1")))
             .current_dir(project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -550,10 +556,34 @@ fn a_new_character_that_is_still_thin_is_not_called_finished() {
         for tool in ["check", "build"] {
             let said = unfinished(&mut talk, tool, ".").expect(tool);
             assert!(said.contains("47 shapes and 35 colours"), "{said}");
-            assert!(said.contains("fewer than 60 and 25"), "{said}");
+            assert!(said.contains("at least 150 and 50"), "{said}");
         }
         put("oren", ".");
         assert_eq!(unfinished(&mut talk, "check", "."), None);
+    }
+    // A small model is asked for less, in the recipe too.
+    for (small, sizes) in [
+        (None, [Some("at least 150 and 50"), None]),
+        (
+            Some("BONEKIT_SMALL_MODEL"),
+            [Some("at least 60 and 25"), None],
+        ),
+    ] {
+        put("_template", ".");
+        let mut talk = Talk::start_as(&project, &["mcp"], true, small);
+        let recipe = talk.call("guide", json!({ "topic": "character" })).1;
+        let asked = ["at least 150 and 50", "**Draw at once, in four edits"];
+        let asked = asked.map(|a| recipe.contains(a));
+        assert_eq!(asked, [small.is_none(), small.is_some()]);
+        for (from, wanted) in ["jalak", "oren"].iter().zip(sizes) {
+            put(from, ".");
+            let said = unfinished(&mut talk, "check", ".");
+            assert_eq!(said.is_some(), wanted.is_some(), "{said:?}");
+            assert!(
+                said.unwrap_or_default()
+                    .contains(wanted.unwrap_or_default())
+            );
+        }
     }
     // Whoever changes a character that was there before is left in peace, however small it is.
     put("jalak", ".");

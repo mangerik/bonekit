@@ -324,12 +324,21 @@ struct Report {
     unfinished: Option<String>,
 }
 
-/// Below this a new character is still the template. It is no aim: clear ones have 70 to 150 shapes, and whoever counts
-/// adds small things in place of a face, see skills/bonekit/recipes/character.md.
+/// Shapes and colours of a finished character, see skills/bonekit/recipes/character.md.
 const FINISHED: Count = Count {
+    shapes: 150,
+    colours: 50,
+};
+/// For a small model. One that is asked for more adds small things in place of a face, or ends with nothing that builds.
+const FINISHED_SMALL: Count = Count {
     shapes: 60,
     colours: 25,
 };
+
+/// `bonekit-ai` knows its model, and sets this for the small ones.
+fn is_small() -> bool {
+    std::env::var_os("BONEKIT_SMALL_MODEL").is_some()
+}
 
 #[derive(serde::Serialize)]
 struct Drawn {

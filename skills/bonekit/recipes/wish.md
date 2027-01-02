@@ -8,12 +8,12 @@ The last one is a sentence that a stranger would say about one small picture.
 
 ## Five wishes, and how they were thought through
 
-**"When he is angry he slowly turns red, and his face is angry."** An egg with a small smile.
-- Want to see: anger that rises. "Slowly" is about the colour only. A face that changes slowly looks undecided.
-- I decide: face first, in 0.16 s, colour after it, full at 0.9 s, held, back at 2.0, because a game goes on from the blue egg. The smile must go: a red egg that smiles is a tomato. There is no frown, so I draw one, with a thicker line than the smile.
-- I leave: his shaking, which was there and is good.
-- Right when: "that egg is furious", also in black and white.
-- Thrown away: brows at -1. On this egg one could hardly see them. -2.4.
+**"When she loses she should look really sad."** A snail with a small smile.
+- Want to see: a feeling that sinks in. "Really" is about the face. A face that changes slowly looks undecided.
+- I decide: mouth first, in 0.16 s, then the feelers hang, then all of her sinks, slowly. One tear at 0.9 s, back at 2.0, because a game goes on. The smile must go: a snail that hangs her head and smiles is asleep. There is no sad mouth, so I draw one, with a thicker line than the smile.
+- I leave: her shell and its colours.
+- Right when: "that snail is sad", also in black and white.
+- Thrown away: tears on both cheeks. One is read, two are a fountain.
 
 **"Make him walk."** Only a drawing: a courier with a parcel.
 - Want to see: a courier on his way, not legs under a picture.
@@ -42,6 +42,6 @@ Only when a wrong guess costs them something: two readings that lead to differen
 
 What it does now, one decision, one limit. As you would tell a friend who looks at it with you.
 
-- Good: "He frowns first and then goes red. At the end he is blue again, so that the next movement fits. Shall he stay red?"
+- Good: "Her feelers sink first, then a tear falls. At the end she stands as before, so that the next movement fits. Shall she stay sad?"
 - Bad: "I have updated the brow channel in character.toml and added a new frown element. Everything works perfectly!"
 - If something is not good, say it: "The far hand still disappears behind the parcel. That needs another drawing of the arm."

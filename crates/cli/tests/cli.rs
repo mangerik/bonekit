@@ -2300,24 +2300,25 @@ fn the_commands_of_the_skill_do_what_they_say() {
             fs::create_dir_all(&place).unwrap();
             // What the command works on is there already, but for what it makes itself.
             let is_new = command.starts_with("new ");
-            assert!(run(&["new", "first", "--mascot"]).0);
-            let data = place.join("first/character.toml");
-            let toml = fs::read_to_string(&data).unwrap();
-            fs::write(
-                &data,
-                toml + "\n[clip.angry]\nlength = 1.0\nhead = [[0.0, 0], [0.5, 9], [1.0, 0]]\n",
-            )
-            .unwrap();
+            // A hero has no wave until `move` writes one.
+            let made: [(&str, &[&str], &[&str]); 2] = [
+                ("hero", &[], &["sad", "wave"]),
+                ("pip", &["--mascot"], &["sad"]),
+            ];
+            for (name, kind, clips) in made.iter().filter(|_| !is_new) {
+                assert!(run(&[&["new", name], *kind].concat()).0);
+                let data = place.join(name).join("character.toml");
+                let mut toml = fs::read_to_string(&data).unwrap();
+                for clip in *clips {
+                    toml += &format!(
+                        "\n[clip.{clip}]\nlength = 1.0\nhead = [[0.0, 0], [0.5, 9], [1.0, 0]]\n"
+                    );
+                }
+                fs::write(&data, toml).unwrap();
+            }
             fs::create_dir(place.join("flat")).unwrap();
             fs::write(place.join("flat/drawing.svg"), flat).unwrap();
             assert!(run(&["look", "flat", "-o", "queen.png"]).0);
-            for name in ["hero", "pip"].iter().filter(|_| !is_new) {
-                let to = place.join(name);
-                fs::create_dir(&to).unwrap();
-                for part in ["character.toml", "drawing.svg"] {
-                    fs::copy(place.join("first").join(part), to.join(part)).unwrap();
-                }
-            }
             let quoted = command.split('"').enumerate();
             let words: Vec<&str> = quoted
                 .flat_map(|(i, part)| match i % 2 {
@@ -2331,4 +2332,62 @@ fn the_commands_of_the_skill_do_what_they_say() {
         }
     }
     assert!(tried > 30, "{tried}");
+}
+
+/// The examples of the recipes stand in the files that the recipes say, and nothing is wrong or strange with them.
+#[test]
+fn the_examples_of_the_recipes_fit_what_they_begin_with() {
+    let recipe = |name: &str| {
+        let place = source("").join("../skills/bonekit/recipes").join(name);
+        fs::read_to_string(place).unwrap()
+    };
+    let blocks = |text: &str, kind: &str| -> Vec<String> {
+        let begins = format!("```{kind}\n");
+        let all = text.split(&begins).skip(1);
+        all.map(|b| b.split("```").next().unwrap().into()).collect()
+    };
+    let place = scratch("examples-of-the-recipes");
+    fs::create_dir_all(&place).unwrap();
+    let run = |words: &[&str]| {
+        let mut program = Command::new(env!("CARGO_BIN_EXE_bonekit"));
+        let done = program.current_dir(&place).args(words).output().unwrap();
+        let said = [done.stdout, done.stderr].concat();
+        (done.status.success(), String::from_utf8(said).unwrap())
+    };
+    let change = |file: &str, with: &dyn Fn(String) -> String| {
+        let file = place.join(file);
+        let text = fs::read_to_string(&file).unwrap();
+        fs::write(&file, with(text)).unwrap();
+    };
+
+    let small = recipe("character-small.md");
+    let (toml, svg) = (blocks(&small, "toml"), blocks(&small, "svg"));
+    assert!(run(&["new", "hero"]).0);
+    change("hero/character.toml", &|t| {
+        format!("{t}\n{}\n{}", toml[0], toml[1])
+    });
+    change("hero/drawing.svg", &|d| {
+        d.replace("</svg>", &format!("{}</svg>", svg[1]))
+    });
+    let (ok, said) = run(&["check", "hero"]);
+    assert!(ok, "{said}");
+
+    let peek = recipe("peek.md");
+    assert!(run(&["new", "kirim", "--from", "button"]).0);
+    change("kirim/character.toml", &|t| {
+        let head = t.split("[parts]").next().unwrap();
+        format!("{head}{}", blocks(&peek, "toml")[0])
+    });
+    change("kirim/drawing.svg", &|d| {
+        let kept = d
+            .lines()
+            .filter(|l| !l.contains("id=\"body\"") && !l.contains("id=\"arm\""));
+        let kept: Vec<&str> = kept.collect();
+        kept.join("\n").replace(
+            "<g id=\"eyes\"",
+            &format!("{}<g id=\"eyes\"", blocks(&peek, "svg")[0]),
+        )
+    });
+    let (ok, said) = run(&["check", "kirim"]);
+    assert!(ok && !said.contains("hint"), "{said}");
 }

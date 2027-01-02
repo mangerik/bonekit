@@ -1083,6 +1083,15 @@ pub fn session(
     out
 }
 
+/// Hands on to the tools of Bonekit that the model is a small one. Only `bonekit-ai` knows it, and says so here.
+pub fn say_if_small(session: &mut Value, agent: &Agent) {
+    const SMALL: &str = "BONEKIT_SMALL_MODEL";
+    let all = agent.environment.iter().flatten();
+    for (name, value) in all.filter(|(name, _)| name == SMALL) {
+        session["mcpServers"][0]["env"] = json!([{ "name": name, "value": value }]);
+    }
+}
+
 /// What an agent does, put together from the messages about it.
 #[derive(Clone, Debug, Default)]
 pub struct Tool {

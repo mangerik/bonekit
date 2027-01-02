@@ -1421,13 +1421,14 @@ impl Chat {
                     intro += acp::STRANGER;
                 }
                 let has_place = place.is_some_and(|p| !p.is_null());
-                let session = acp::session(
+                let mut session = acp::session(
                     &talk.folder,
                     &bonekit,
                     &self.films,
                     has_place.then_some(&intro[..]),
                     commands,
                 );
+                acp::say_if_small(&mut session, &talk.agent);
                 talk.intro = (!has_place).then_some(intro);
                 let can = &result["agentCapabilities"];
                 let resumes = can
