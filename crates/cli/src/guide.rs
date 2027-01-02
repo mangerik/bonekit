@@ -319,7 +319,8 @@ mod tests {
             assert!((200..=1000).contains(&words), "{topic}: {words} words");
             assert!(text.starts_with("# "), "{topic}");
             assert!(!text.contains("Raka"), "{topic} names Raka");
-            assert!(topic == "wish" || text.contains("## Look"), "{topic}");
+            let looks = |l: &str| l.starts_with("## ") && l.contains("Look");
+            assert!(topic == "wish" || text.lines().any(looks), "{topic}");
             assert_eq!(guide(Some(topic)).as_deref(), Some(text));
         }
     }

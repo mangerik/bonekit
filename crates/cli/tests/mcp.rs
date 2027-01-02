@@ -329,6 +329,20 @@ fn what_is_wrong_is_named_and_the_server_goes_on() {
 }
 
 #[test]
+fn the_first_topic_comes_with_the_way_of_working() {
+    let project = scratch("first-topic").join("project");
+    let mut talk = Talk::start(&project, true);
+    let [way, walk] = [&["guide"][..], &["guide", "walk"]].map(|words| bonekit(&project, words));
+    let mut ask = || talk.call("guide", json!({ "topic": "walk" })).1;
+    let first = ask();
+    assert!(
+        first.starts_with(way.trim_end()) && first.ends_with(&walk),
+        "{first}"
+    );
+    assert_eq!(ask(), walk);
+}
+
+#[test]
 fn a_character_is_made_with_the_tools_alone() {
     let project = scratch("tools").join("project");
     for modern in [true, false] {
