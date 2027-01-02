@@ -573,6 +573,8 @@ At the end tell the person what still differs from the picture.
 
 ## Bringing a drawing alive
 
+Where to cut, what to draw under the cut, numbers and a whole example: `bonekit guide cut`.
+
 A person has made a drawing, in `drawing.svg`, and asks in their own words that it walks, waves, blinks or moves. There is no `character.toml` yet. The drawing is the person's work and stays as it is; you add what moves it. The style, the counts and the five layers of this guide do not apply, so ignore the hint `flat`.
 
 **Decide what it is**, by what is drawn and what was asked:

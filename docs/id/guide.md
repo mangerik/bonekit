@@ -573,6 +573,8 @@ Di akhir, katakan kepada orangnya apa yang masih berbeda dari gambarnya.
 
 ## Menghidupkan sebuah gambar
 
+Di mana memotong, apa yang digambar di bawah potongan, angka, dan satu contoh utuh: `bonekit guide cut`.
+
 Seseorang sudah membuat gambar, di `drawing.svg`, dan meminta dengan kata-katanya sendiri supaya gambar itu berjalan, melambai, berkedip, atau bergerak. Belum ada `character.toml`. Gambarnya adalah karya orang itu dan tetap seperti adanya; yang Anda tambahkan adalah yang menggerakkannya. Gaya, jumlah, dan kelima lapisan di panduan ini tidak berlaku, jadi abaikan petunjuk `flat`.
 
 **Tentukan ia apa**, menurut yang digambar dan yang diminta:

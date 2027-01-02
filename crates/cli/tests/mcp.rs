@@ -536,7 +536,7 @@ fn a_new_character_that_is_still_thin_is_not_called_finished() {
         for tool in ["check", "build"] {
             let said = unfinished(&mut talk, tool, ".").expect(tool);
             assert!(said.contains("47 shapes and 35 colours"), "{said}");
-            assert!(said.contains("at least 150 and 50"), "{said}");
+            assert!(said.contains("fewer than 60 and 25"), "{said}");
         }
         put("oren", ".");
         assert_eq!(unfinished(&mut talk, "check", "."), None);

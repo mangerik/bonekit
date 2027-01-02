@@ -15,6 +15,46 @@ icon: flat, without outlines, ordinary at rest. They are under MIT OR Apache-2.0
 They show what is expected, not what to draw.
 ";
 
+/// What to do for one kind of wish, with numbers and a worked example. Only the one that fits is read.
+const RECIPES: [(&str, &str); 9] = [
+    (
+        "wish",
+        include_str!("../../../skills/bonekit/recipes/wish.md"),
+    ),
+    (
+        "face",
+        include_str!("../../../skills/bonekit/recipes/face.md"),
+    ),
+    (
+        "gesture",
+        include_str!("../../../skills/bonekit/recipes/gesture.md"),
+    ),
+    (
+        "walk",
+        include_str!("../../../skills/bonekit/recipes/walk.md"),
+    ),
+    (
+        "strike",
+        include_str!("../../../skills/bonekit/recipes/strike.md"),
+    ),
+    (
+        "leap",
+        include_str!("../../../skills/bonekit/recipes/leap.md"),
+    ),
+    (
+        "character",
+        include_str!("../../../skills/bonekit/recipes/character.md"),
+    ),
+    (
+        "cut",
+        include_str!("../../../skills/bonekit/recipes/cut.md"),
+    ),
+    (
+        "peek",
+        include_str!("../../../skills/bonekit/recipes/peek.md"),
+    ),
+];
+
 /// Each topic with the heading in docs/guide.md it begins with, and the one it ends before.
 const TOPICS: [(&str, &str, &str); 11] = [
     (
@@ -50,10 +90,11 @@ const TOPICS: [(&str, &str, &str); 11] = [
     ("alive", "## Bringing a drawing alive", "## The program"),
 ];
 
-pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example, game, mascot, button, take, ui, follow, picture and alive";
+pub const NO_SUCH_TOPIC: &str = "guide knows the topics drawing, data, movement, example, game, mascot, button, take, ui, follow, picture and alive, and for a wish the recipes wish, face, gesture, walk, strike, leap, character, cut and peek";
 
 pub fn topics() -> impl Iterator<Item = &'static str> {
-    TOPICS.iter().map(|t| t.0).chain(["example"])
+    let recipes = RECIPES.iter().map(|r| r.0);
+    recipes.chain(TOPICS.iter().map(|t| t.0)).chain(["example"])
 }
 
 /// Whether `bonekit look` is asked for the five characters, and not for a folder that happens to have this name.
@@ -81,6 +122,9 @@ pub fn guide(topic: Option<&str>) -> Option<String> {
             include_str!("../../../characters/jalak/character.toml"),
             include_str!("../../../characters/jalak/drawing.svg"),
         ));
+    }
+    if let Some((_, text)) = RECIPES.iter().find(|r| r.0 == topic) {
+        return Some((*text).into());
     }
     let (_, from, to) = TOPICS.iter().find(|t| t.0 == topic)?;
     Some(without_links(between(from, to)?))
@@ -123,9 +167,12 @@ fn without_links(text: &str) -> String {
 mod tests {
     use super::*;
 
-    /// The pieces of SKILL.md between backticks.
+    /// The pieces of the skill and its recipes between backticks.
     fn code() -> impl Iterator<Item = &'static str> {
-        let lines = way_of_working().lines();
+        let texts = [way_of_working()].into_iter();
+        let lines = texts
+            .chain(RECIPES.iter().map(|r| r.1))
+            .flat_map(str::lines);
         lines.flat_map(|line| line.split('`').skip(1).step_by(2))
     }
 
@@ -264,6 +311,19 @@ mod tests {
         assert!(!SKILL.contains("Raka"));
     }
 
+    /// A long recipe is read no better than a long skill, and costs the person more.
+    #[test]
+    fn recipes_are_short_and_say_when_to_look() {
+        for (topic, text) in RECIPES {
+            let words = text.split_whitespace().count();
+            assert!((200..=800).contains(&words), "{topic}: {words} words");
+            assert!(text.starts_with("# "), "{topic}");
+            assert!(!text.contains("Raka"), "{topic} names Raka");
+            assert!(topic == "wish" || text.contains("## Look"), "{topic}");
+            assert_eq!(guide(Some(topic)).as_deref(), Some(text));
+        }
+    }
+
     /// What may not be traced is ours. What a person brings may be, and whose it is they answer for.
     #[test]
     fn the_skill_says_who_answers_for_a_picture() {
@@ -300,10 +360,10 @@ mod tests {
             seen += 1;
         }
         assert!(seen > 8);
-        // Every topic is named somewhere, or nobody would find it.
+        // Every topic is named in the skill itself, or nobody would find it.
         for topic in topics() {
-            let command = format!("bonekit guide {topic}");
-            assert!(code().any(|c| c == command), "{topic} is not named");
+            let command = format!("`bonekit guide {topic}`");
+            assert!(way_of_working().contains(&command), "{topic} is not named");
         }
         // Sections of character.toml stand in the guide too.
         for section in code().filter(|c| c.starts_with('[')) {
@@ -311,10 +371,11 @@ mod tests {
         }
     }
 
-    /// The part in the skill takes the place of the body in the template.
+    /// The part in the recipe takes the place of the body in the template.
     #[test]
-    fn the_drawing_in_the_skill_builds() {
-        let example = SKILL.split("```svg\n").nth(1).unwrap();
+    fn the_drawing_in_the_recipe_builds() {
+        let text = guide(Some("character")).unwrap();
+        let example = text.split("```svg\n").nth(1).unwrap();
         let example = example.split("```").next().unwrap();
         let [(_, drawing), (_, data)] = bonekit_core::TEMPLATE;
         let from = drawing.find("<g id=\"body\"").unwrap();

@@ -65,8 +65,9 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
                                            lets the character pass over to another colour in this one clip, and back.
                                            --part, --from, --to and --stay: --help says more
   bonekit guide [<topic>]                  how to make a character that is worth looking at, for agents and for people.
-                                           Topics: drawing, data, movement, example, game, mascot, button, take, ui,
-                                           picture
+                                           Recipes for a wish: wish, face, gesture, walk, strike, leap, character,
+                                           cut, peek. To look up: drawing, data, movement, example, game, mascot,
+                                           button, take, ui, follow, picture, alive
   bonekit look examples -o <picture.png>   five finished characters and the finished things for a page, to see the finish
                                            that is expected
   bonekit mcp [<project folder>]           connects an agent by the Model Context Protocol. bonekit mcp --help says how
@@ -323,10 +324,11 @@ struct Report {
     unfinished: Option<String>,
 }
 
-/// Shapes and colours of a finished character, see skills/bonekit/SKILL.md.
+/// Below this a new character is still the template. It is no aim: clear ones have 70 to 150 shapes, and whoever counts
+/// adds small things in place of a face, see skills/bonekit/recipes/character.md.
 const FINISHED: Count = Count {
-    shapes: 150,
-    colours: 50,
+    shapes: 60,
+    colours: 25,
 };
 
 #[derive(serde::Serialize)]

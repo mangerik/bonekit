@@ -31,8 +31,8 @@ const INSTRUCTIONS: &str = "\
 Bonekit makes vector characters that move, for games and as mascots, from two text files in a folder: drawing.svg and \
 character.toml. You write both with your own file tools; these check them and show the result.
 
-Call `guide` first, without a topic, and follow it. It says how a good character is made. \
-Then `new`, with `mascot` for one that plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each change until it finds \
+Call `guide` first, without a topic, and follow it. It says how to understand a wish and which one recipe to read for it, \
+such as face, walk or strike. Then `new`, with `mascot` for one that plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each change until it finds \
 no mistakes or hints, and `look` after each change that can be seen. `move` writes a ready wave; `recolor` makes one clip red. Write words with `text`, never draw letters. Look at every movement at the end. `build` writes the file for the game or the web page.
 A page plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
 
@@ -650,7 +650,7 @@ fn unfinished(report: &Report) -> Option<String> {
     let thin = count.shapes < FINISHED.shapes || count.colours < FINISHED.colours;
     thin.then(|| {
         format!(
-            "This new character is not finished: it has {} shapes and {} colours, and a finished one has at least {} and {}. Go on with step 4 of the guide, two or three parts at a time, where the eye goes first. Stop here only if the person asked for a simple one",
+            "This new character is not finished: it has {} shapes and {} colours, and a finished one seldom has fewer than {} and {}. Go on as guide says with the topic character, the face first, two or three parts at a time. Stop here only if the person asked for a simple one",
             count.shapes, count.colours, FINISHED.shapes, FINISHED.colours
         )
     })
@@ -694,8 +694,8 @@ fn tools() -> Value {
     json!([
         tool(
             "guide",
-            "How to make a character. Without a topic: the way of working and the style. Call this first, before you draw or change anything.",
-            json!({ "topic": { "type": "string", "enum": topics, "description": "Rules to look up" } }),
+            "How to make a character. Without a topic: the way of working. Call this first, before you draw or change anything. Then the one recipe that fits the wish: face, gesture, walk, strike, leap, character, cut or peek.",
+            json!({ "topic": { "type": "string", "enum": topics, "description": "The recipe for the wish, or rules to look up" } }),
             &[],
             reads.clone(),
         ),
