@@ -1851,7 +1851,11 @@ impl Chat {
             self.brought = changed::new_move(&before, &after);
             let broken = ends::broken(&after);
             let worked = broken.as_ref().and_then(|_| {
-                let builds = |f: &&[String; 2]| **f != before && ends::broken(f).is_none();
+                // To empty a file is no work, although a drawing alone is not broken.
+                let empty = |text: &String| text.trim().is_empty();
+                let emptied = |f: &[String; 2]| (0..2).any(|i| empty(&f[i]) && !empty(&before[i]));
+                let builds =
+                    |f: &&[String; 2]| **f != before && !emptied(f) && ends::broken(f).is_none();
                 wrote.iter().rev().find(builds).cloned()
             });
             self.items.push(Item::Changed(Box::new(Changed {
