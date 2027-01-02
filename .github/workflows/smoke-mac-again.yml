@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         kind: [arm64]
-        group: ['faces', 'facesagent', 'chat3 chat4 chat5', 'film cards']
+        group: ['film cards']
     name: ${{ matrix.group }} ${{ matrix.kind }}
     runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || ((matrix.group == 'update2' || matrix.group == 'hand gallery') && 'macos-26' || 'macos-15') }}
     timeout-minutes: 300
@@ -25,4 +25,4 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: "pictures-again-${{ strategy.job-index }}-mac-${{ matrix.kind }}", path: pictures, retention-days: 1 }
-# try new mac-again 2
+# try new mac-again 3
