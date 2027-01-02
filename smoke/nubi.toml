@@ -1,0 +1,11 @@
+[character]
+kind = "ui"
+box = [0, 0, 512, 512]
+
+[parts]
+body = { art = "ellipse-1", at = [256, 256] }
+hat = { art = "rectangle-1", on = "body", at = [256, 180] }
+
+[idle]
+length = 1.0
+hat = [[0.0, 0], [0.5, 25], [1.0, 0]]

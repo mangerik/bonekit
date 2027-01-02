@@ -1,0 +1,17 @@
+[character]
+kind = "mascot"
+origin = [400, 700]
+shadow = [90, 12]
+
+[bones]
+root = ["", [400, 700]]
+post = ["root", [400, 700]]
+shade = ["post", [400, 390]]
+
+[parts]
+post = { bone = "post" }
+shade = { bone = "shade" }
+
+[clip.nod]
+length = 2.0
+shade = [[0, 0], [1, 8], [2, 0]]

@@ -1,0 +1,13 @@
+# The stand-in agent of the editor's own tests, alone, so that a smoke test need not build the whole editor for it. No AI, no net.
+[workspace]
+[package]
+name = "stand-in"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[[bin]]
+name = "claude-agent-acp"
+path = "../../editor/examples/stand_in.rs"
+[dependencies]
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+serde_json = "1.0.157"

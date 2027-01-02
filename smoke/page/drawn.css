@@ -1,0 +1,28 @@
+/* For every drawn component of Bonekit, once per page. Its size is one line: .drawn { --drawn-high: 48px; --drawn-wide: 280px; }
+   The real control lies unseen over its drawing, so mouse, finger, keyboard, form and screen reader have what they know.
+   Where the drawing does not come, the real control is seen. MIT OR Apache-2.0 */
+.drawn { display: inline-grid; vertical-align: middle; grid-auto-flow: column; justify-content: center; place-items: center; gap: 0 .7em; min-width: 44px; min-height: 44px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.drawn > input, .drawn > progress, .drawn > bonekit-view { grid-area: 1 / 1; }
+.drawn > bonekit-view { width: auto; height: var(--drawn-high, 40px); }
+.drawn > bonekit-view:not(:defined) { display: none; }
+.drawn:has(> progress) { cursor: auto; }
+.drawn > [role="switch"] ~ bonekit-view { aspect-ratio: 216 / 112; height: var(--drawn-high, 32px); }
+.drawn > [type="range"] ~ bonekit-view { width: var(--drawn-wide, 280px); height: auto; aspect-ratio: 5; }
+
+.drawn:has(> bonekit-view:defined) > :is(input, progress) { width: 0; min-width: 100%; height: 100%; min-height: 44px; margin: 0; opacity: 0; appearance: none; z-index: 1; cursor: inherit; }
+/* The thumb is as wide as the drawn one, so a finger holds what it sees. The drawing goes from left to right. */
+.drawn > [type="range"] { direction: ltr; touch-action: pan-y; }
+.drawn:has(> bonekit-view:defined) > [type="range"]::-webkit-slider-thumb { appearance: none; width: calc(var(--drawn-wide, 280px) * .1625); height: 100%; }
+.drawn:has(> bonekit-view:defined) > [type="range"]::-moz-range-thumb { width: calc(var(--drawn-wide, 280px) * .1625); height: 100%; border: 0; }
+
+.drawn > :focus-visible ~ bonekit-view, button.drawn:focus-visible { outline: 3px solid #635BFF; outline-offset: 4px; border-radius: 14px; }
+.drawn:has(> :disabled), button.drawn:disabled { opacity: .45; filter: grayscale(1); cursor: not-allowed; }
+
+/* A button with words. Whoever is behind it comes up over its upper edge. */
+button.drawn { font: inherit; font-weight: 600; color: #FFF; background: none; border: 0; padding: 0; }
+button.drawn:not([aria-label]) { position: relative; isolation: isolate; display: inline-block; min-height: 52px; padding: 0 28px; }
+button.drawn:not([aria-label])::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 999px; background: var(--button, #635BFF); transition: scale .25s cubic-bezier(.3, 1.8, .5, 1); }
+button.drawn:not([aria-label]):active::before { scale: 1.02 .94; transition-duration: .06s; }
+button.drawn:not([aria-label]) > bonekit-view { position: absolute; z-index: -2; right: 26px; bottom: calc(100% - 1px); height: auto; width: 64px; aspect-ratio: 120 / 72; }
+button.drawn:not([aria-label]):focus-visible { border-radius: 999px; }
+@media (forced-colors: active) { button.drawn:not([aria-label])::before { border: 1px solid ButtonText; } }

@@ -1,0 +1,54 @@
+name: Smoke test faces-mac
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-faces-mac.yml]
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  MORE: 'news-faces'
+  BASE: v0.1.0-alpha.24
+# The same on both kinds of Mac, in the app of alpha.24.
+jobs:
+  build:
+    strategy: { fail-fast: false, matrix: { kind: [arm64, intel] } }
+    runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0 }
+      - run: |
+          git config user.name mangerik; git config user.email mangerik@users.noreply.github.com; for b in $MORE; do git merge-base --is-ancestor origin/$b HEAD || git merge -q --no-edit origin/$b || { git diff --name-only --diff-filter=U; exit 1; }; done
+          export BONEKIT_PLAYER=$PWD/target/player; rustup target add wasm32-unknown-unknown; tools/build-player.sh >/dev/null 2>&1; git log -1 --format='%H %s' origin/news-faces
+          cargo build -q --release --locked -p bonekit-cli --target-dir ../t/a; cargo build -q --release --locked --manifest-path editor/Cargo.toml --target-dir ../t/b; cargo build -q --release --locked --manifest-path crates/ai/Cargo.toml --target-dir ../t/c
+          gh release download $BASE -R "$GITHUB_REPOSITORY" -D old -p bonekit-editor-macos-${{ matrix.kind }}.dmg; hdiutil attach -quiet -nobrowse -readonly -mountpoint $PWD/m old/*.dmg; ditto "m/Bonekit Editor.app" "Bonekit Editor.app"; hdiutil detach -quiet $PWD/m
+          cp ../t/a/release/bonekit ../t/b/release/bonekit-editor ../t/c/release/bonekit-ai "Bonekit Editor.app/Contents/MacOS/"; codesign --force --deep -s - "Bonekit Editor.app"; tar -czf built.tar.gz "Bonekit Editor.app"
+      - uses: actions/upload-artifact@v7
+        with: { name: "built-${{ matrix.kind }}", path: built.tar.gz, retention-days: 1 }
+  mac:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: arm64, t: 'facecat facehero faceleaf facenew' }
+          - { kind: intel, t: 'facecat facehero facesmall' }
+          - { kind: arm64, t: 'faceless facequick facesmall agent:12 agent:3 agent:4' }
+          - { kind: intel, t: 'faceleaf facenew faceless facequick' }
+          - { kind: intel, t: 'agent:12 agent:3 agent:4' }
+    name: ${{ matrix.t }} ${{ matrix.kind }}
+    runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: "built-${{ matrix.kind }}" }
+      - run: |
+          tar -xzf built.tar.gz -C /Applications; e="/Applications/Bonekit Editor.app/Contents/MacOS/bonekit-editor"; swiftc -O smoke/ui.swift -o ui; python3 -m venv v; v/bin/pip install -q pillow pyobjc-framework-Quartz; cargo build -q --manifest-path smoke/stand/Cargo.toml; cp smoke/stand/target/debug/claude-agent-acp .; r=0
+          for t in ${{ matrix.t }}; do echo "== $t"; case $t in agent:*) PART=${t#*:} TAG=$BASE HOME=$(mktemp -d) v/bin/python smoke/gallery.py "$e" faces || { echo "RESULT $t FAILED"; r=1; } ;; *) v/bin/python smoke/moves.py "$e" $t || { echo "RESULT $t FAILED"; r=1; } ;; esac; pkill -9 -f 'Bonekit Editor.app/Contents/MacOS'; done; exit $r
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-mac-${{ strategy.job-index }}", path: pictures, retention-days: 2 }
+# try faces 1

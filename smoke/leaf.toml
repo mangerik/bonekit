@@ -1,0 +1,15 @@
+[character]
+kind = "mascot"
+origin = [200, 410]
+shadow = [0, 0]
+
+[bones]
+root = ["", [200, 410]]
+body = ["root", [200, 410]]
+arm_l = ["body", [104, 256]]
+arm_r = ["body", [296, 256]]
+
+[parts]
+"far" = { bone = "arm_l" }
+"near" = { bone = "arm_r" }
+"all" = { bone = "body" }

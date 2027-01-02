@@ -1,0 +1,16 @@
+<script type="module">
+const say = (what) => fetch('/say', { method: 'POST', body: JSON.stringify(what) }), wait = (ms) => new Promise((d) => setTimeout(d, ms));
+window.addEventListener('error', (e) => say({ error: e.message })); window.addEventListener('unhandledrejection', (e) => say({ rejected: String(e.reason) }));
+for (const k of ['warn', 'error']) { const old = console[k]; console[k] = (...a) => { say({ [k]: a.map(String) }); old(...a); }; }
+let frames = 0; const tick = () => { frames++; requestAnimationFrame(tick); }; tick();
+const v = document.querySelector('bonekit-view');
+v.addEventListener('load', () => say({ loaded: performance.now() })); v.addEventListener('error', (e) => say({ failed: e.message }));
+const filled = (c) => { try { const x = document.createElement('canvas'); x.width = c.width; x.height = c.height; const g = x.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, x.width, x.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; } catch (e) { return String(e); } };
+// A WebGL canvas of our own, filled with red, copied as the player copies.
+const own = async (options) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('webgl2', options); if (!g) return 'no webgl2'; g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); const px = new Uint8Array(4); g.readPixels(1, 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return { read: [...px], copied: filled(c), error: g.getError(), lost: g.isContextLost() }; };
+for (const t of [1500, 5000]) {
+	await wait(t); const g = document.createElement('canvas').getContext('webgl2'), d = g?.getExtension('WEBGL_debug_renderer_info');
+	await say({ t: performance.now(), frames, visible: document.visibilityState, focus: document.hasFocus(), character: !!v.character, state: v.character?.state, renderer: g && g.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : g.RENDERER), samples: g?.getParameter(g.MAX_SAMPLES), lost: g?.isContextLost(), box: v.getBoundingClientRect(), dpr: devicePixelRatio,
+		canvases: [...(v.shadowRoot?.querySelectorAll('canvas') ?? [])].map((c) => [c.width, c.height, filled(c)]), own: await own({ alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true }), plain: await own() });
+}
+</script>

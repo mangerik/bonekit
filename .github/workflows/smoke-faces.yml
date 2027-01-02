@@ -1,0 +1,116 @@
+name: Smoke test faces
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-faces.yml]
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  PYTHONIOENCODING: utf-8
+  MORE: 'news-faces'
+  BASE: v0.1.0-alpha.24
+# Angry, laugh, sneeze, dizzy and Show me the face, not merged yet, in the packed alpha.24. No trial of a release: that one takes the packed files.
+jobs:
+  build:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0 }
+      - run: |
+          x=; [ "$RUNNER_OS" = Windows ] && x=.exe
+          git config user.name mangerik; git config user.email mangerik@users.noreply.github.com; for b in $MORE; do git merge-base --is-ancestor origin/$b HEAD || git merge -q --no-edit origin/$b || { git diff --name-only --diff-filter=U; exit 1; }; done
+          export BONEKIT_PLAYER=$PWD/target/player; rustup target add wasm32-unknown-unknown; tools/build-player.sh >/dev/null 2>&1
+          mkdir built; git log -1 --format='%H %s' | tee built/commit; git log -1 --format='%H %s' origin/news-faces; cargo build -q --release --locked -p bonekit-cli --target-dir ../t/a; cargo build -q --release --locked --manifest-path editor/Cargo.toml --target-dir ../t/b; cargo build -q --release --locked --manifest-path crates/ai/Cargo.toml --target-dir ../t/c
+          cp ../t/a/release/bonekit$x ../t/b/release/bonekit-editor$x ../t/c/release/bonekit-ai$x built/; ls -l built
+      - uses: actions/upload-artifact@v7
+        with: { name: "built-${{ runner.os }}", path: built, retention-days: 1 }
+  linux:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy: { fail-fast: false, matrix: { what: [facecat, facehero, faceleaf, facenew, faceless, facequick, facesmall] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: built-Linux, path: built }
+      - run: chmod +x built/*; cat built/commit; gh release download $BASE -R "$GITHUB_REPOSITORY" -D in -p '*linux-x64.deb'; EARLY=$PWD/built WHAT=${{ matrix.what }} smoke/moves.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-linux-${{ matrix.what }}", path: pictures, retention-days: 2 }
+  windows:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy: { fail-fast: false, matrix: { what: [facecat, facehero, faceleaf, facenew, faceless, facequick, facesmall] } }
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: built-Windows, path: built }
+      - run: |
+          . smoke/windows.ps1; Fetch $env:BASE in '*setup.exe'; Install in/bonekit-editor-windows-x64-setup.exe $env:BASE.Substring(1); python -m pip install -q pillow pyautogui uiautomation
+          $d = "$env:LOCALAPPDATA\Programs\Bonekit Editor"; cp built/bonekit*.exe $d; python smoke/moves.py "$d\bonekit-editor.exe" ${{ matrix.what }}; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-windows-${{ matrix.what }}", path: pictures, retention-days: 2 }
+  agent:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy: { fail-fast: false, matrix: { part: ['12', '3', '4'], os: [Linux, Windows] } }
+    runs-on: ${{ matrix.os == 'Linux' && 'ubuntu-24.04' || 'windows-latest' }}
+    timeout-minutes: 60
+    env: { PART: "${{ matrix.part }}", TAG: v0.1.0-alpha.24 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: "built-${{ matrix.os }}", path: built }
+      - if: matrix.os == 'Linux'
+        run: chmod +x built/*; cargo build -q --manifest-path smoke/stand/Cargo.toml; cp smoke/stand/target/debug/claude-agent-acp .; EARLY=$PWD/built smoke/gallery.sh faces
+      - if: matrix.os == 'Windows'
+        shell: pwsh
+        run: |
+          . smoke/windows.ps1; Fetch $env:BASE in '*setup.exe'; Install in/bonekit-editor-windows-x64-setup.exe $env:BASE.Substring(1); python -m pip install -q pillow
+          $d = "$env:LOCALAPPDATA\Programs\Bonekit Editor"; cp built/bonekit*.exe $d; cargo build -q --manifest-path smoke/stand/Cargo.toml; cp smoke/stand/target/debug/claude-agent-acp.exe .; $env:PYTHONUTF8 = 1; python smoke/gallery.py "$d\bonekit-editor.exe" faces; exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-agent-${{ matrix.os }}-${{ matrix.part }}", path: pictures, retention-days: 2 }
+  tools:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy: { fail-fast: false, matrix: { os: [Linux, Windows] } }
+    runs-on: ${{ matrix.os == 'Linux' && 'ubuntu-24.04' || 'windows-latest' }}
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: "built-${{ matrix.os }}", path: built }
+      - run: chmod +x built/*; b=$(ls built/bonekit built/bonekit.exe 2>/dev/null | head -1); python smoke/tools.py $b; r=$?; python smoke/guide.py $b && exit $r
+  web:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: trial }
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0, path: code }
+      - uses: actions/download-artifact@v7
+        with: { name: built-Linux, path: built }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: |
+          chmod +x built/*; curl -fsSL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip; echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip" | sha256sum -c; unzip -q godot.zip; export GODOT=$PWD/Godot_v4.7.2-stable_linux.x86_64 T=$PWD; cd code
+          git config user.name mangerik; git config user.email mangerik@users.noreply.github.com; for b in $MORE; do git merge-base --is-ancestor origin/$b HEAD || git merge -q --no-edit origin/$b || { git diff --name-only --diff-filter=U; exit 1; }; done
+          .github/packages.sh xvfb libgl1-mesa-dri >/dev/null 2>&1; rustup target add wasm32-unknown-unknown; tools/build-player.sh | tail -1; xvfb-run -a $T/trial/smoke/faces_web.sh $T/built/bonekit
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-web, path: code/out-faces, retention-days: 2 }
+# try faces 1

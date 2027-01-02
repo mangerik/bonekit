@@ -1,0 +1,11 @@
+#!/bin/bash
+# fade.sh <packed program> <godot>: two characters that fade, as tests/fades.sh puts them together, built by the packed program; the addon in godot/addons
+# plays them tick by tick as tests/runtime/ says. Then the older addon, of alpha.16, is given one of them.
+set -eo pipefail; b=$1 G=$2; mkdir -p made/_ghost made/new; tests/states.sh made/_fades tests/fades.toml; cp characters/kirana/drawing.svg made/_ghost/; cat characters/kirana/character.toml tests/fades-game.toml >made/_ghost/character.toml
+awk '{ print } $0 == "[idle]" { print "\"scarf.opacity\" = { base = 0.8, breath = [[0.2, 0]] }" } $0 == "[rest]" { print "\"leaf_right.opacity\" = 0.6" }' made/_fades/character.toml >made/n; mv made/n made/_fades/character.toml
+"$b" --version; for i in _fades _ghost; do "$b" check made/$i | tail -1; "$b" build made/$i -o made/$i.bonekit >/dev/null; python3 -c "import struct,sys; v=struct.unpack_from('<I',open(sys.argv[1],'rb').read(),8)[0]; print(sys.argv[1],'format version',v); assert v==7" made/$i.bonekit; done
+"$G" --headless --path godot --import >/dev/null 2>&1 || true
+mkdir -p made/want; for i in _fades _ghost; do "$G" --headless --path godot --fixed-fps 60 -s ../tests/runtime.gd -- write "$PWD/made/new" "$PWD/made/$i.bonekit" >log 2>&1; ! grep ERROR log; cp tests/runtime/$i.txt made/want/; done
+"$G" --headless --path godot --fixed-fps 60 -s ../tests/runtime.gd -- compare "$PWD/made/want" "$PWD/made/new" | tail -3; echo "ok    the packed addon plays both as the tests say"
+mkdir -p old; [ -e old/addon.zip ] || curl -fsSL --retry 3 -o old/addon.zip https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.16/bonekit-godot-addon.zip; rm -rf old/p; mkdir -p old/p; unzip -q old/addon.zip -d old/z; mkdir -p old/p/addons; cp -R "$(find old/z -type d -path '*addons/bonekit' | head -1)" old/p/addons/
+printf 'config_version=5\n[application]\nconfig/name="old"\n[editor_plugins]\nenabled=PackedStringArray("res://addons/bonekit/plugin.cfg")\n' >old/p/project.godot; cp made/_ghost.bonekit old/p/ghost.bonekit; "$G" --headless --path old/p --import >old/log 2>&1 || true; grep -i 'version' old/log | grep -v '^Godot' | head -3; grep -q 'has format version 7' old/log && echo "ok    the addon of alpha.16 refuses it with a sentence"

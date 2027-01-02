@@ -1,0 +1,14 @@
+[character]
+kind = "ui"
+box = [0, 0, 320, 200]
+pixels = 640
+
+[parts]
+board = { at = [160, 100] }
+words = { at = [160, 100] }
+ghost = { at = [270, 56] }
+
+[clip.nod]
+length = 1.0
+words = [[0, 0], [0.5, 12], [1, 0]]
+"ghost.pos" = [[0, [0, 0]], [0.5, [0, 20]], [1, [0, 0]]]

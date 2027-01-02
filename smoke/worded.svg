@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+<g id="board"><rect x="20" y="50" width="280" height="100" rx="26" fill="#635BFF"/><rect x="32" y="62" width="256" height="76" rx="18" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="14 10" stroke-linecap="round"/></g>
+<g id="words"></g>
+<g id="ghost"><g opacity="0.5"><circle cx="262" cy="48" r="30" fill="#17181B"/><circle cx="286" cy="66" r="24" fill="#12AB34"/></g></g>
+</svg>

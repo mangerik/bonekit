@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="padding:30px;font-size:24px"><canvas id="c" width="200" height="100"></canvas> plain WebGL, red
+<script>
+const t0 = performance.now(), tell = (w) => fetch('/say?' + encodeURIComponent(Math.round(performance.now() - t0) + ' ms: ' + w)).catch(() => 0);
+const gl = c.getContext('webgl2', { preserveDrawingBuffer: true }); tell('context ' + !!gl);
+const draw = (i) => { const a = performance.now(); gl.clearColor(1, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); const p = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); tell('frame ' + i + ' took ' + Math.round(performance.now() - a) + ' ms, pixel ' + p.join(' ') + ', lost ' + gl.isContextLost() + ', error ' + gl.getError()); };
+[1, 2, 3, 4].forEach((i) => setTimeout(() => draw(i), i * 1000));
+</script>

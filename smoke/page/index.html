@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="drawn.css"><script type="module" src="bonekit.js"></script><body style="padding:30px;font-size:24px">
+<label class="drawn"><input type="checkbox" role="switch" name="switch"><bonekit-view src="switch.drawing" onerror="tell('ONERROR '+(event.error||event.message||event.type));this.remove()" onload="tell('loaded')"></bonekit-view> Show tips</label>
+<script>
+const t0 = performance.now(), tell = (w) => fetch('/say?' + encodeURIComponent(Math.round(performance.now() - t0) + ' ms: ' + w)).catch(() => 0);
+addEventListener('error', (e) => tell('page error ' + (e.message || e.target.src || e.type)), true); addEventListener('unhandledrejection', (e) => tell('rejection ' + e.reason));
+let g; try { g = document.createElement('canvas').getContext('webgl2'); } catch (e) { tell('gl ' + e); } tell('webgl2 ' + !!g + ', ' + document.visibilityState + ', ' + navigator.userAgent);
+const see = () => { const v = document.querySelector('bonekit-view'); if (!v) return tell('no view in the page'); const c = (v.shadowRoot || v).querySelector('canvas'); let n = -1; if (c && c.width) { const p = document.createElement('canvas'); p.width = c.width; p.height = c.height; const x = p.getContext('2d'); x.drawImage(c, 0, 0); n = x.getImageData(0, 0, p.width, p.height).data.filter((b, i) => i % 4 === 3 && b).length; } tell('view defined ' + !!customElements.get('bonekit-view') + ', canvas ' + (c ? c.width + 'x' + c.height : 'none') + ', painted dots ' + n); };
+[1, 5, 12, 25, 45].forEach((s) => setTimeout(see, s * 1000));
+</script>

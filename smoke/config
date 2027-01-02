@@ -1,0 +1,15 @@
+NEW=smoke-alpha25
+VERSION=0.1.0-alpha.24
+OLD=v0.1.0-alpha.23
+OLDVERSION=0.1.0-alpha.23
+# The last public version that ended with the Before picture: the other side of the trial "crash".
+CRASHED=v0.1.0-alpha.20
+CRASHEDVERSION=0.1.0-alpha.20
+SWITCH=274f5e8e181b132a641ab7e5c4dadfec48cae36f9845acbd1169e3fc3a6e9cdf
+COLOUR=#635BFF
+# The card of the welcome for a UI component, the button of its last step, and the choice that Make it has to show then.
+CARD="UI component"
+LAST="Describe your component"
+KIND="UI( component)?"
+# The first line of alpha.24 in What's new.
+WORDS="Ask for a walk, an angry face or a hit. It comes out better."
