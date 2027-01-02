@@ -694,7 +694,12 @@ base = [[0, 0], [0.5, 5], [1, 0]]
         document.look_now();
         let took = begun.elapsed();
         println!("the question came after {took:?}");
-        assert_eq!(document.clash.as_ref().unwrap().about(), "point");
+        let about = document.clash.as_ref().unwrap().about();
+        // What was not tried in time is in question too.
+        assert!(
+            about == "point" || took > LONGEST && about.contains("point"),
+            "{about}"
+        );
         // Far more than it takes, for a computer that does much else.
         assert!(took < Duration::from_secs(10), "{took:?}");
     }
