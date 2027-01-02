@@ -693,6 +693,8 @@ Setiap petunjuk juga menyebut tentang apa isinya, supaya program tidak perlu mem
 | `nothing-moves` | Tidak ada yang bergerak di klip buatan sendiri |
 | `seen-everywhere` | Sebuah bagian muncul dan hilang di satu klip, dan terlihat di semua klip lain |
 | `comes-off` | Sebuah bagian terlepas dari tubuh di sebuah klip |
+| `still-smiles` | Mulutnya tersenyum sepanjang klip yang namanya marah, sedih, atau sakit |
+| `lid-too-short` | Kelopak matanya menyisakan bagian mata yang terbuka saat mata itu tertutup |
 | `never-hits` | Klip yang bukan serangan menyebut kapan atau di mana ia mengenai sasaran |
 | `across-bones` | Sebuah bagian digambar melintang terhadap tulangnya |
 | `beside-bones` | Tulang sebuah bagian terletak di samping gambarnya |

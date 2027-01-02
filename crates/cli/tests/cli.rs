@@ -2048,7 +2048,7 @@ fn a_drawing_that_is_an_example_is_recognised() {
 }
 
 /// One change of the template for every kind of hint, with the code of the hint.
-const OVERSIGHTS: [(&str, &str, &str); 8] = [
+const OVERSIGHTS: [(&str, &str, &str); 10] = [
     (
         "sinks-into-ground",
         "[parts]",
@@ -2085,7 +2085,25 @@ const OVERSIGHTS: [(&str, &str, &str); 8] = [
         "[clip.slash]\nlength = 0.5\nactive = [0.1, 0.22]\nhit = [300, 100, 200, 300]\nchest = [[0.0, 0.0], [0.1, 20.0], [0.5, 0.0]]\n[parts]",
     ),
     ("flat", "[parts]", "[parts]"),
+    (
+        "still-smiles",
+        "[parts]",
+        "[clip.angry]\nlength = 1.0\nhead = [[0.0, 0], [0.5, 9], [1.0, 0]]\n[parts]",
+    ),
+    (
+        "lid-too-short",
+        "lid_low = \"lid_low\"",
+        "lid_low = \"lid\"",
+    ),
 ];
+
+/// The template has no face, so a hint about one is tried on the mascot.
+fn with_face(code: &str) -> &'static str {
+    match code {
+        "still-smiles" | "lid-too-short" => "_mascot",
+        _ => "_template",
+    }
+}
 
 #[test]
 fn programs_get_the_code_the_clip_and_the_parts_of_a_hint() {
@@ -2093,7 +2111,7 @@ fn programs_get_the_code_the_clip_and_the_parts_of_a_hint() {
     let mut codes = vec![];
     for (code, from, to) in OVERSIGHTS {
         let name = format!("code-{code}");
-        let folder = changed(&name, "_template", &[("character.toml", from, to)]);
+        let folder = changed(&name, with_face(code), &[("character.toml", from, to)]);
         let (_, report) = json(&["check", "--json", folder.to_str().unwrap()]);
         let hints = report["hints"].as_array().unwrap();
         codes.extend(
@@ -2109,6 +2127,8 @@ fn programs_get_the_code_the_clip_and_the_parts_of_a_hint() {
             "comes-off" => (Some("lift"), &["head"][..]),
             "never-hits" => (Some("slash"), &[][..]),
             "flat" => (None, &["leg_near", "head"][..]),
+            "still-smiles" => (Some("angry"), &["smile"][..]),
+            "lid-too-short" => (None, &["left"][..]),
             _ => (None, &["hair"][..]),
         };
         assert_eq!(hint["clip"].as_str(), clip, "{hint}");
@@ -2116,7 +2136,7 @@ fn programs_get_the_code_the_clip_and_the_parts_of_a_hint() {
     }
     codes.sort_unstable();
     codes.dedup();
-    assert!(codes.contains(&"copied-drawing".to_string()) && codes.len() == 9);
+    assert!(codes.contains(&"copied-drawing".to_string()) && codes.len() == 11);
     for code in codes {
         assert!(
             guide.contains(&format!("| `{code}` |")),
@@ -2156,7 +2176,7 @@ fn what_check_says_to_people_stays_the_same() {
     }
     for (code, from, to) in OVERSIGHTS {
         let name = format!("said-{code}");
-        let folder = changed(&name, "_template", &[("character.toml", from, to)]);
+        let folder = changed(&name, with_face(code), &[("character.toml", from, to)]);
         add(&folder, code);
     }
     let wrong = ("character.toml", "[parts]", "[walk]\nhesd = 1\n[parts]");

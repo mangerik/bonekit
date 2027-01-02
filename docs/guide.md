@@ -681,6 +681,8 @@ Every hint also says what it is about, so that a program does not have to read i
 | `nothing-moves` | Nothing moves in a clip of your own |
 | `seen-everywhere` | A part comes and goes in one clip, and is seen in every other |
 | `comes-off` | A part comes off the body in a clip |
+| `still-smiles` | The mouth smiles all through a clip that is called angry, sad or hurt |
+| `lid-too-short` | The lids leave a part of the eye open when it is shut |
 | `never-hits` | A clip that is no attack says when or where it hits |
 | `across-bones` | A part is drawn across its bones |
 | `beside-bones` | The bones of a part lie beside its drawing |
