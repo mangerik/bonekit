@@ -574,6 +574,30 @@ fn an_older_card_taken_back_meanwhile_stays_so() {
     test.gone();
 }
 
+/// *Let it finish* does not lie over the eye of *Before*.
+#[test]
+fn the_buttons_of_what_is_not_finished_have_room_in_a_narrow_window() {
+    let mut test = Test::open("narrow-card");
+    test.ends();
+    let [text, drawing] = test.disk();
+    std::fs::write(test.folder.with_file_name("stubborn"), "").unwrap();
+    let half = format!("{text}\n[clip.half]\nbones = 1\n");
+    test.window.press("Chat");
+    test.writes_for("Grow a slower attack", [&half, &drawing]);
+    for wide in [1024.0, 1440.0] {
+        test.window.harness.set_size(vec2(wide, 700.0));
+        test.window.run(5);
+        let names = ["Take back", "Let it finish", "Before"];
+        let all = names.map(|n| test.window.harness.get_by_label(n).rect());
+        for (i, one) in all.iter().enumerate() {
+            let other = all[i + 1..].iter().find(|o| one.intersects(**o));
+            assert!(other.is_none(), "{wide}: {all:?}");
+        }
+        test.window.picture(&format!("not-finished-{wide}"));
+    }
+    test.gone();
+}
+
 /// A question that changes nothing has no card, and says nothing about the one before.
 #[test]
 fn a_question_leaves_the_card_before_alone() {
