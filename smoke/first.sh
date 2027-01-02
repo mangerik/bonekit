@@ -86,7 +86,7 @@ canvas() {
 made() {
 	local own=$HOME s f go r; s="$own/.config/bonekit-editor"; f=$own/Bonekit/lamp go=$own/Bonekit/go; mkdir -p "$s" "$own/.local/bin" "$go"; cp claude-agent-acp "$own/.local/bin/"; printf shown >"$s/welcome.txt"; echo "$own/Bonekit" >"$s/folders.txt"
 	start; at "Got it" >/dev/null; shot m-1-new; names >names; for w in "Now $VERSION." "$WORDS"; do grep -qF "$w" names || bad "the card does not say: $w"; done; [ "$(cat "$s/version.txt")" = "$VERSION" ] || bad "version.txt"
-	click "Try it"; at "Say what should change" >/dev/null; shot m-2-try 8; names | grep -qF "Got it" && bad "the card stays"; echo "ok    Try it opens the chat of a character with a wish for one clip"
+	click "Try it"; at "Add Laugh" >/dev/null; shot m-2-try 8; names | grep -qF "Got it" && bad "the card stays"; echo "ok    Try it opens Add a movement, with the new ones on it"
 	hard $p; sleep 1; start; at "Home" >/dev/null; sleep 8; names | grep -qF "Got it" && bad "What's new comes a second time"; echo "ok    What's new comes once"
 	click "Home"; all19; click "Make your own"; at "What should it be?" >/dev/null; click Mascot; click "What should it be?"; type_ "Grow a green lamp"; click "Its name"; type_ lamp; shot m-4-asked 1; click "Make it"; sleep 3; if names | grep -qF '| Go on'; then click "Go on"; fi; shot m-5-empty 8
 	[ -e "$f/character.toml" ] || bad "no folder"; names >names; for w in wave head leaf_right; do grep -qE "\| $w( \||$)" names && bad "the sample is seen: $w"; done; echo "ok    nothing of the sample while it is being made"

@@ -1,0 +1,28 @@
+name: Smoke test mac-again
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-mac-again.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  # GitHub has few Macs: what can run one after the other on one machine does. The update from the version before comes first, on a machine that has not had the editor.
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [arm64, intel]
+        group: [made]
+    name: ${{ matrix.group }} ${{ matrix.kind }}
+    runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || ((matrix.group == 'update2' || matrix.group == 'hand gallery') && 'macos-26' || 'macos-15') }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v7
+      - run: smoke/mac-all.sh ${{ matrix.kind }} ${{ matrix.group }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "pictures-again-mac-${{ matrix.kind }}", path: pictures, retention-days: 1 }
+# try new made 2

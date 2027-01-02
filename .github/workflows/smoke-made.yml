@@ -53,4 +53,4 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: "pictures-${{ matrix.what }}-${{ matrix.os }}", path: pictures, retention-days: 1 }
-# try new both 1
+# try new made 2

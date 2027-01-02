@@ -69,7 +69,7 @@ venv() { python3 -m venv venv; venv/bin/pip install -q pillow pyobjc-framework-Q
 made() {
 	local s f go r; s="$own/Library/Application Support/bonekit-editor"; f=$own/Bonekit/lamp go=$own/Bonekit/go; mkdir -p "$s" "$own/.local/bin" "$go"; cp claude-agent-acp "$own/.local/bin/"; printf shown >"$s/welcome.txt"; echo "$own/Bonekit" >"$s/folders.txt"
 	start; do_ find "Got it"; shot m-1-new; names >names; for w in "Now $VERSION." "$WORDS"; do grep -qF "$w" names || bad "the card does not say: $w"; done; [ "$(cat "$s/version.txt")" = "$VERSION" ] || bad "version.txt"
-	do_ click "Try it"; do_ find "Say what should change"; shot m-2-try 8; names | grep -qF "Got it" && bad "the card stays"; echo "ok    Try it opens the chat of a character with a wish for one clip"
+	do_ click "Try it"; do_ find "Add Laugh"; shot m-2-try 8; names | grep -qF "Got it" && bad "the card stays"; echo "ok    Try it opens Add a movement, with the new ones on it"
 	hard $p; sleep 1; start; do_ find "Home"; sleep 8; names | grep -qF "Got it" && bad "What's new comes a second time"; echo "ok    What's new comes once"
 	do_ click "Home"; all19; do_ click "Make your own"; do_ find "What should it be?"; do_ click Mascot; do_ click "What should it be?"; ./ui $p type "Grow a green lamp"; do_ click "Its name"; ./ui $p type lamp; shot m-4-asked 1; do_ click "Make it"; sleep 3; if names | grep -qF '| Go on'; then do_ click "Go on"; fi; shot m-5-empty 8
 	[ -e "$f/character.toml" ] || bad "no folder"; names >names; for w in wave head leaf_right; do grep -qE "\| $w( \||$)" names && bad "the sample is seen: $w"; done; echo "ok    nothing of the sample while it is being made"
