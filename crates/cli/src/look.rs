@@ -353,7 +353,7 @@ fn asked(c: &Character, order: &Order, shots: &[Shot]) -> Option<String> {
         ),
         (
             mouth,
-            if face.is_some() {
+            if face.is_some_and(|f| !f.eyes.is_empty()) {
                 "If that is a feeling, does the mouth show it too, and do the brows?"
             } else {
                 "If that is a feeling, does the mouth show it too?"
@@ -365,13 +365,14 @@ fn asked(c: &Character, order: &Order, shots: &[Shot]) -> Option<String> {
             "Is a limb too long, or off the body?",
         ),
         (
-            true,
+            // One moment of a clip has no end to compare.
+            shots.len() > order.clips.len(),
             "Does the end lead back to the beginning, if it should?",
         ),
     ];
     let asked = asked.iter().filter(|(fits, _)| *fits).map(|(_, one)| *one);
     Some(format!(
-        "Before you go on, answer from the picture, in words: {} Mend what is not so in what you changed, and look again. Leave the rest.",
+        "Before you go on, answer from the picture, in words: {} If something is wrong in what you changed, mend it and look again. Leave the rest.",
         asked.collect::<Vec<_>>().join(" ")
     ))
 }
