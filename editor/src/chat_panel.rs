@@ -87,7 +87,8 @@ const CALLED: f32 = 20.0;
 /// Under a card whose files build nothing, whatever has cut the agent off.
 const UNFINISHED: &str =
     "The character cannot be built like this. Take it back, or let the agent finish.";
-const WORKED: &str = "The character cannot be built like this. Before its last changes, the work of the agent could be.";
+const WORKED: &str =
+    "The character cannot be built like this. It could be built before the agent's last changes.";
 /// The answer is there.
 const READY: &str = "Ready";
 

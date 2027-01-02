@@ -676,6 +676,21 @@ fn what_worked_before_the_last_change_can_be_used() {
     test.gone();
 }
 
+#[test]
+fn an_emptied_file_is_nothing_that_worked() {
+    let mut test = Test::open("nothing-worked");
+    std::fs::write(test.folder.with_file_name("stubborn"), "").unwrap();
+    let [text, drawing] = test.disk();
+    let half = format!("{text}\n[clip.half]\nbones = 1\n");
+    test.writes(["", &drawing]);
+    test.writes([&half, &drawing]);
+    test.ends();
+    test.window.press("Chat");
+    test.wait(|t| t.said("Not finished") == 1);
+    assert_eq!(test.said("Use what worked"), 0);
+    test.gone();
+}
+
 /// A later message breaks the files again. That is its own work, and not that of the one before.
 #[test]
 fn what_somebody_has_mended_by_hand_stays_mended() {
