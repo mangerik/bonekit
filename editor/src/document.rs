@@ -615,9 +615,12 @@ impl Document {
     }
 
     fn read(&mut self) {
-        if self.is_being_filled() {
-            return;
+        if !self.is_being_filled() {
+            self.read_as_it_is();
         }
+    }
+
+    fn read_as_it_is(&mut self) {
         self.taken = self.seen;
         let mut read = vec![];
         for (i, file) in self.files().into_iter().enumerate() {

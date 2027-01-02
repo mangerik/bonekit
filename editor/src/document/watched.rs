@@ -594,11 +594,17 @@ impl Document {
 
     /// This file has come. Gives it with all that the person has saved meanwhile, and None if the person has to decide.
     pub(super) fn with_saved(&mut self, i: usize, theirs: String) -> Option<String> {
+        let emptied = self.is_being_filled();
         let Some(watched) = &mut self.watched else {
             return Some(theirs);
         };
         let mine = watched.mine[i].clone();
         watched.knows[i].clone_from(&theirs);
+        // It was emptied just now to be filled, and that has not come.
+        if theirs.is_empty() && emptied {
+            watched.broken[i] = true;
+            return Some(theirs);
+        }
         // As one kind, with what is the file without the changes of the person.
         let came = match i {
             0 => match data_came(&watched.data, &mine, &theirs) {
@@ -680,6 +686,10 @@ impl Document {
     /// The agent is done, was stopped or is gone.
     pub fn watch_ends(&mut self) -> Ended {
         self.look_now();
+        // Who emptied it has gone, and nobody fills it any more.
+        if self.watched.is_some() && self.is_being_filled() {
+            self.read_as_it_is();
+        }
         let Some(watched) = self.watched.take() else {
             return Ended::default();
         };
