@@ -10,20 +10,19 @@ Five lines, and only then draw:
 4. **The idea**: how do name, trade or thing become the body? A coffee pot: handle = arm, lid = hat, steam = mood.
 5. **How it moves**.
 
-Our clearest ones have 70 to 150 shapes and 30 to 55 colours; a flat mascot 35 and 13. Stop when face and silhouette are clear.
-
 ## 2. Keep the rig, change the drawing
 
-`bonekit new hero` stands, walks, runs, jumps and strikes, and has every joint. **Keep its names, its joints and the order of its parts**, and redraw part after part around the same joints. So all movements work from the first minute. Arm and leg are drawn once and used twice, the far one darker. For a mascot `bonekit new pip --mascot`.
+`bonekit new hero` stands, walks, runs, jumps and strikes, and has every joint. **Keep its names, its joints and the order of its parts**, and redraw part after part around the same joints. So all movements work at once. Arm and leg are drawn once, used twice, the far one darker. For a mascot `bonekit new pip --mascot`.
 
-**Draw at once, in four edits, each of which builds.** An answer has a limit, and your thoughts count in it. Whoever thinks the whole fox out first is cut off, and **nothing** is saved. No coordinates in your thoughts, at most 50 lines in one answer, and the next picture corrects it:
+**Draw at once, in five edits, each of which builds.** Your thoughts count in the limit of an answer. Whoever thinks the whole fox out first is cut off, and **nothing** is saved. No coordinates in your thoughts, at most 50 lines in one answer:
 
 1. only the group `head`: skull, ears, snout, 12 lines. Then the group `body` with the sign, rough. Look, small.
 2. the face: eyes, lids, brows, `smile`, `mouth`, with their lines in `[face]`, `[eyes]`, `[face_parts]`. Look, large.
 3. arm, leg, tail, ears. `walk,attack` on one sheet.
 4. one clip only it would do, and a correction of the worst that you saw.
+5. its wealth, once `check` is clean and all is saved: section 4, last line.
 
-A face, for a head at [226, 430] whose eyes are at [188, 264] and [282, 266]. Every name here is an id in the drawing; the far eye uses the iris and lid of the near one:
+A face, for a head at [226, 430]. Every name is an id in the drawing; the far eye uses iris and lid of the near one:
 
 ```toml
 [face]
@@ -64,7 +63,7 @@ mouth = { at = [256, 392], depth = [6, 4] }
 ```
 
 - **The face gets half of your time.** Dark line above the eye, iris, pupil, two lights, a shaped brow. The lid has **exactly the colour around the eye**, and covers it whole: `drop` is the height of the eye and 10 more. Smile, open mouth, and for a fighter clenched teeth.
-- The same face as drawing. Iris, pupil, glint and lids are drawn once, over the near eye. The lid waits **above** the eye and slides down by `drop`:
+- The same face as drawing. Iris, pupil, glint and lids stand over the near eye. The lid waits **above** the eye and slides down by `drop`:
 
 ```svg
 <g id="eye_near"><ellipse cx="188" cy="264" rx="34" ry="36" fill="#3A1B2E"/><ellipse cx="188" cy="266" rx="29" ry="31" fill="#FFFDF2"/></g>
@@ -77,7 +76,7 @@ mouth = { at = [256, 392], depth = [6, 4] }
 ```
 
 - What hangs is drawn hanging or straight, and becomes `[chains]`. In `[rest]` it gets its bend, such as `tail = [14, 16, 18]`, or it sticks out like a board.
-- A flat mascot: no outline, no gradient, two tones for each colour. Good for a shop or a page.
+- A flat mascot: no outline, no gradient, two tones for each colour.
 
 ## 4. Look, in this order
 
@@ -85,10 +84,11 @@ mouth = { at = [256, 392], depth = [6, 4] }
 2. The face large, 900. Ears that look like horns? Lids like glasses?
 3. Shut eyes: the moment of a blink in `idle`.
 4. `walk,run,attack,hurt` on one sheet: does something cover the face, or come off?
+5. **Last: is it rich?** `bonekit check hero --json` counts. Below 120 shapes and 45 colours (flat mascot: 35 and 13) it is a sketch. Add **one part in one edit**, `check`, then the next: clothes, a load on its back, a pattern, fur tufts, a shine; first near the face. Only if credits run out, leave it.
 
 ## 5. Its own movements
 
-The ready ones move already. `[idle]`: one habit. `[attack]`: its way. And one clip only this one would do, which needs no other recipe:
+`[idle]`: one habit. `[attack]`: its way. And one clip only this one would do, without another recipe:
 
 ```toml
 [clip.howl]
