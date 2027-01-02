@@ -742,10 +742,8 @@ impl Document {
         let now = [text.clone(), drawing.clone()];
         let asks = match first {
             true => [false; 2],
-            false => {
-                self.goes_on_with_mine(&now);
-                self.asks_if_unfit(&now)
-            }
+            false if self.asks_on(&now) => [false; 2],
+            false => self.asks_if_unfit(&now),
         };
         let due = self.no_more_unfit(&now, asks);
         // An agent may have written a file without what the person has saved meanwhile.

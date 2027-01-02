@@ -9,7 +9,7 @@ use toml::{Table, Value};
 
 use super::fits::{self, Files};
 use super::request::{free_name, joined};
-use super::{Clash, Document, FILES};
+use super::{Document, FILES};
 use crate::colours;
 use crate::text::{NAMED, Outline};
 
@@ -1018,20 +1018,76 @@ impl Document {
         asks
     }
 
-    /// The agent has ended, the person was not asked to the end, and a file has changed once more. What stood in question
-    /// is not right any more, so the window goes on with that of the person, not saved, and it meets what has come.
-    pub(super) fn goes_on_with_mine(&mut self, disk: &Files) {
-        let asked = self.clash.as_ref().is_some_and(Clash::is_about_saved);
-        if !asked || self.watched.is_some() || self.on_disk() == disk.each_ref() {
-            return;
-        }
-        let mut new = [self.text.clone(), self.drawing.clone()];
-        for (new, sides) in new.iter_mut().zip(self.clash.take().unwrap().files) {
-            if let Some(sides) = sides {
-                *new = sides.mine;
+    /// The agent has ended, its question still stands, and a file has changed once more. Both answers get what has come.
+    /// Where that does not go, the window goes on with that of the person, not saved, and it meets what has come like any
+    /// other change. Gives whether the question still stands.
+    pub(super) fn asks_on(&mut self, disk: &Files) -> bool {
+        let asked = self.clash.as_ref().filter(|c| c.is_about_saved());
+        let Some(clash) =
+            asked.filter(|_| self.watched.is_none() && self.on_disk() != disk.each_ref())
+        else {
+            return false;
+        };
+        let here = [&self.text, &self.drawing];
+        // What is not saved yet is joined, and asked about, as it always is.
+        let saved = |i: usize| clash.files[i].as_ref().filter(|sides| sides.saved);
+        let [mine, theirs] = [true, false].map(|own| {
+            [0, 1].map(|i| match saved(i) {
+                Some(sides) if own => sides.mine.clone(),
+                Some(sides) => sides.theirs.clone(),
+                None => here[i].clone(),
+            })
+        });
+        let base = [&self.saved, self.drawn_from()];
+        let mut new = [mine.clone(), theirs.clone()];
+        let mut names = [vec![], vec![]];
+        let goes = (0..2).all(|i| {
+            if disk[i] == *base[i] {
+                return true;
             }
+            let (own, other) = if i == 0 {
+                let [own, other] = [&mine[0], &theirs[0]].map(|t| beside(base[0], t, &disk[0]));
+                let own = own.unwrap_or_else(|sides| {
+                    names[0] = sides.names;
+                    sides.mine
+                });
+                (own, other.unwrap_or_else(|sides| sides.theirs))
+            } else {
+                let join = |a, b| joined(base[1], a, b, bonekit_core::merge);
+                let ways = join(&mine[1], &disk[1]).zip(join(&disk[1], &theirs[1]));
+                let Some(((own, kept), (other, _))) = ways else {
+                    return false;
+                };
+                names[1] = kept;
+                let other = saved(1).map_or_else(|| own.clone(), |_| other);
+                (own, other)
+            };
+            (new[0][i], new[1][i]) = (own, other);
+            true
+        });
+        if goes && new.iter().all(|files| fits::holds(files, [&mine, disk])) {
+            let [mine, theirs] = new;
+            let all = mine.into_iter().zip(theirs).zip(names).enumerate();
+            for (i, ((mine, theirs), names)) in all {
+                let sides = self.clash.as_mut().and_then(|c| c.files[i].as_mut());
+                let Some(sides) = sides.filter(|sides| sides.saved) else {
+                    continue;
+                };
+                let more = names.into_iter().filter(|n| !sides.names.contains(n));
+                let more: Vec<String> = more.collect();
+                sides.names.extend(more);
+                (sides.mine, sides.theirs) = (mine, theirs);
+                sides.disk.clone_from(&disk[i]);
+                match i {
+                    0 => self.saved.clone_from(&disk[0]),
+                    _ => self.saved_drawing.clone_from(&disk[1]),
+                }
+            }
+            return true;
         }
-        self.turn_into(new);
+        self.clash = None;
+        self.turn_into(mine);
+        false
     }
 
     /// A question about files that did not go together is about both, so it is asked as a whole or not at all. Gives for

@@ -461,6 +461,10 @@ fn nothing_goes_without_a_word() {
     let seconds = std::env::var("BONEKIT_TRIES")
         .ok()
         .and_then(|s| s.parse().ok());
+    // The last file of an agent is seen only when it has ended, while a question stands.
+    for seed in [3646, 6441, 8317, 9055] {
+        play(seed);
+    }
     let begun = std::time::Instant::now();
     let mut seed = 0;
     while match seconds {
