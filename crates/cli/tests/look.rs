@@ -186,20 +186,28 @@ fn a_mouth_of_the_recipe_is_a_face_too() {
     let temp = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let (folder, out) = (temp.join("laughs"), temp.join("laughs.png"));
     fs::create_dir_all(&folder).unwrap();
+    for file in ["drawing.svg", "character.toml"] {
+        let template = root().join("characters/_template").join(file);
+        fs::write(folder.join(file), fs::read(template).unwrap()).unwrap();
+    }
     for (file, from, to) in [
         (
             "drawing.svg",
             "</svg>",
-            r##"<path id="laugh" d="M180 230Q205 240 230 230Q228 262 205 262Q182 262 180 230Z" fill="#3A1B2E"/></svg>"##,
+            r##"<path id="eyes" d="M180 196h10v16h-10ZM220 196h10v16h-10Z" fill="#3A1B2E"/><path id="laugh" d="M180 230Q205 240 230 230Q228 262 205 262Q182 262 180 230Z" fill="#3A1B2E"/></svg>"##,
+        ),
+        (
+            "character.toml",
+            "arm_near = {",
+            "eyes = { bone = \"head\" }\nlaugh = { bone = \"head\" }\narm_near = {",
         ),
         (
             "character.toml",
             "[parts]",
-            "[clip.glad]\nlength = 1.0\nhead = [[0.0, 0], [0.5, 9], [1.0, 0]]\n\"laugh.show\" = 1\n[rest]\n\"laugh.show\" = 0\n[parts]\nlaugh = { bone = \"head\" }",
+            "[rest]\n\"laugh.show\" = 0\n[clip.glad]\nlength = 1.0\n\"eyes.show\" = 0\n\"laugh.show\" = 1\n[parts]",
         ),
     ] {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../characters/_template");
-        let text = fs::read_to_string(root.join(file)).unwrap();
+        let text = fs::read_to_string(folder.join(file)).unwrap();
         fs::write(folder.join(file), text.replacen(from, to, 1)).unwrap();
     }
     let place = [
