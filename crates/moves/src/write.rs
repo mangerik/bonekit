@@ -4,6 +4,7 @@ use bonekit_play::ease;
 use kurbo::{Point, Vec2};
 use libm::{fabs, round};
 
+use crate::art::{self, Piece};
 use crate::body::{Body, Edge, direction};
 use crate::recipe::{Bend, Keys, Movement, V, View, Way, With, named};
 
@@ -95,6 +96,8 @@ pub struct Clip {
     pub fade: [f64; 2],
     /// The name of a channel, and its keys.
     pub tracks: Vec<(String, Vec<Key>)>,
+    /// What is drawn for it, by its name.
+    pieces: Vec<(Piece, String)>,
 }
 
 impl Clip {
@@ -175,6 +178,7 @@ struct Writer<'b, 'c> {
     body: &'b Body<'c>,
     length: f64,
     out: Vec<(String, Vec<Key>)>,
+    pieces: Vec<(Piece, String)>,
 }
 
 impl Writer<'_, '_> {
@@ -279,7 +283,184 @@ impl Writer<'_, '_> {
         } else {
             [1.0, 1.0]
         };
-        self.put(name, Self::keys(keys, side), stands);
+        let mut keys = keys.clone();
+        if let Some(face) = self.body.drawn.as_ref().filter(|_| name == "brow") {
+            let tall = self.body.tall;
+            for key in &mut keys {
+                let value = match &key[1] {
+                    V::Word(w) if w == "angry" => face.brow(20.0, tall),
+                    V::Word(_) => face.brow(-14.0, tall),
+                    v => face.held(number(v), tall),
+                };
+                key[1] = V::One(value);
+            }
+        }
+        self.put(name, Self::keys(&keys, side), stands);
+    }
+
+    /// Shows something from one second to another, or hides it if it is seen otherwise.
+    fn show(&mut self, name: &str, shown: bool, spans: &[[f64; 2]]) {
+        let [on, off] = [shown, !shown].map(|s| [f64::from(u8::from(s)), 0.0]);
+        let mut keys: Vec<Key> = vec![];
+        let mut add = |second: f64, value| {
+            let second = to(second, 0.01);
+            keys.push(Key {
+                second,
+                value,
+                ease: 1.0,
+            });
+        };
+        add(0.0, off);
+        for [from, until] in spans {
+            add(from - 0.01, off);
+            add(*from, on);
+            add(until - 0.01, on);
+            add(*until, off);
+        }
+        add(self.length, off);
+        self.out.push((format!("{name}.show"), keys));
+    }
+
+    /// Something that is drawn for this movement. Gives its name.
+    fn piece(&mut self, piece: Piece, spans: &[[f64; 2]]) -> String {
+        let looks = self.body.looks.as_ref().expect("a face was found in it");
+        let name = piece.called(self.body.c, looks);
+        self.show(&name, true, spans);
+        self.pieces.push((piece, name.clone()));
+        name
+    }
+
+    /// The other mouth, the shut eyes and what flies about.
+    fn looks(&mut self, way: &Way, size: f64) {
+        let body = self.body;
+        let Some(top) = body.top else {
+            return;
+        };
+        let length = self.length;
+        if let Some(face) = &body.drawn {
+            if !face.beak && !way.mouths.is_empty() {
+                let mut all: Vec<(&str, Vec<[f64; 2]>)> = vec![];
+                for (name, from, until) in &way.mouths {
+                    match all.iter_mut().find(|m| m.0 == name) {
+                        Some(one) => one.1.push([*from, *until]),
+                        None => all.push((name, vec![[*from, *until]])),
+                    }
+                }
+                for (name, spans) in &all {
+                    self.piece(Piece::mouth(name).expect("tested"), spans);
+                }
+                let spans = || way.mouths.iter();
+                let from = spans().map(|m| m.1).fold(length, f64::min);
+                let until = spans().map(|m| m.2).fold(0.0, f64::max);
+                for name in &face.mouths {
+                    self.show(name, false, &[[from, until]]);
+                }
+            }
+            let mut blind: Vec<[f64; 2]> = vec![];
+            let mut lids = vec![];
+            for (name, from, until) in &way.shut {
+                let (piece, bend) = match &name[..] {
+                    "joy" => (Piece::Joy, 1.0),
+                    _ => (Piece::Pinch, 0.0),
+                };
+                if face.shuts {
+                    lids.extend([
+                        (from - 0.04, 0.1),
+                        (from + 0.04, 1.0),
+                        (until - 0.04, 1.0),
+                        (until + 0.06, 0.1),
+                    ]);
+                    self.bend(vec![(0.0, [bend, 0.0], SOFT)]);
+                } else {
+                    self.piece(piece, &[[*from, *until]]);
+                    blind.push([*from, *until]);
+                }
+            }
+            if !lids.is_empty() {
+                let stands = self.stands("lid").unwrap_or_default();
+                let keys = lids.into_iter().map(|(t, v)| (t, [v, 0.0], SOFT));
+                self.put("lid", keys.collect(), stands);
+            }
+            if let Some(span) = way.brows.filter(|_| !face.frowns) {
+                self.piece(Piece::Brows, &[span]);
+                for name in &face.browlike {
+                    self.show(name, false, &[span]);
+                }
+            }
+            if let Some(rounds) = way.stars {
+                let (from, until) = (0.14, length - 0.16);
+                let ring = |far: [f64; 2]| {
+                    let count = (rounds * 8.0) as usize;
+                    let keys = (0..=count).map(move |i| {
+                        let part = i as f64 / count as f64;
+                        let way = std::f64::consts::TAU * rounds * part;
+                        let t = 0.3 + (length - 0.7) * part;
+                        (t, [far[0] * libm::sin(way), -far[1] * libm::cos(way)], 1.0)
+                    });
+                    keys.collect::<Vec<_>>()
+                };
+                if !face.gazes {
+                    self.piece(Piece::Spiral, &[[from, until]]);
+                    blind.push([from, until]);
+                } else if let Some(bone) = &face.pupils {
+                    let half = face.eyes[0].half;
+                    self.add(&format!("{bone}.pos"), ring([0.42 * half.x, 0.38 * half.y]));
+                } else if let Some(stands) = self.stands("look") {
+                    self.put("look", ring([1.0, 0.9]), stands);
+                }
+            }
+            if !blind.is_empty() {
+                for name in &face.eyelike {
+                    self.show(name, false, &blind);
+                }
+            }
+            if let Some([from, until]) = way.spray {
+                let name = self.piece(Piece::Spray, &[[from, until]]);
+                let all = [
+                    (0.0, 1.0),
+                    (from - 0.02, 0.45),
+                    (from + 0.12, 1.0),
+                    (until, 1.3),
+                    (until + 0.02, 1.0),
+                ];
+                let keys = all.map(|(t, v)| (t, [v, v], if t > from { 0.5 } else { SOFT }));
+                self.put(&format!("{name}.scale"), keys.into(), [1.0; 2]);
+                let to = art::inside(face, top);
+                let all = [
+                    (from - 0.03, [0.0; 2]),
+                    (from - 0.02, [-to.x, -to.y]),
+                    (until, [-to.x, -to.y]),
+                    (until + 0.02, [0.0; 2]),
+                ];
+                let keys = all.map(|(t, v)| (t, v, 1.0));
+                self.put(&format!("{name}.pos"), keys.into(), [0.0; 2]);
+            }
+        }
+        if let Some(rounds) = way.stars {
+            for n in 0..3 {
+                let name = self.piece(Piece::Star(n), &[[0.14, length - 0.16]]);
+                let count = (rounds * 12.0) as usize;
+                let (a, b) = (top.around * size.min(1.15), 0.24 * top.around);
+                // The nearest one passes just above the head.
+                let high = -3.0 * top.star - b - top.lift;
+                let (mut places, mut sizes) = (
+                    vec![(0.0, [0.0; 2], SOFT)],
+                    vec![(0.0, [1.0; 2], SOFT), (0.12, [0.2; 2], SOFT)],
+                );
+                for i in 0..=count {
+                    let part = i as f64 / count as f64;
+                    let way = std::f64::consts::TAU * (rounds * part + n as f64 / 3.0);
+                    let t = 0.3 + (length - 0.6) * part;
+                    places.push((t, [a * libm::sin(way), high + b * libm::cos(way)], 1.0));
+                    let large = 1.0 + 0.2 * libm::cos(way);
+                    sizes.push((t, [large; 2], 1.0));
+                }
+                places.push((length, [0.0; 2], SOFT));
+                sizes.extend([(length - 0.15, [0.2; 2], SOFT), (length, [1.0; 2], SOFT)]);
+                self.put(&format!("{name}.pos"), places, [0.0; 2]);
+                self.put(&format!("{name}.scale"), sizes, [1.0; 2]);
+            }
+        }
     }
 
     fn bend(&mut self, keys: Vec<(f64, [f64; 2], f64)>) {
@@ -500,6 +681,7 @@ impl Body<'_> {
             With::Paw => !self.paws.is_empty(),
             With::Head => self.head.is_some(),
             With::Eyes => self.eyes.is_some(),
+            With::Face => self.drawn.is_some() && self.top.is_some(),
         };
         let seen = |view: View| self.front == (view == View::Front);
         let mut all = movement.way.iter();
@@ -556,6 +738,7 @@ impl Body<'_> {
             body: self,
             length: movement.length,
             out: vec![],
+            pieces: vec![],
         };
         let (tall, last) = (self.tall, self.arms.len().saturating_sub(1));
         let chin = way.with.contains(&With::Chin);
@@ -716,6 +899,12 @@ impl Body<'_> {
         if let Some(keys) = way.chest.as_ref() {
             w.add("chest", Writer::keys(keys, [size, 0.0]));
         }
+        for ear in &self.ears {
+            if let Some(keys) = &way.ears {
+                let name = w.bone(*ear).to_string();
+                w.add(&name, Writer::keys(keys, [out * size, 0.0]));
+            }
+        }
         for (name, keys) in [
             ("look", &way.look),
             ("lid", &way.lid),
@@ -733,19 +922,31 @@ impl Body<'_> {
         // Without an open mouth the closed one would only go away.
         let opens = self.c.file.head.face.as_ref();
         if opens.is_some_and(|f| f.mouth_open.is_some()) {
-            w.face("mouth", &way.mouth, out);
+            let drawn = self.drawn.as_ref().is_some_and(|f| !f.beak) && !way.mouths.is_empty();
+            let shut = Some(vec![vec![V::One(0.05), V::One(0.0)]]);
+            w.face("mouth", if drawn { &shut } else { &way.mouth }, out);
         }
+        w.looks(way, size);
 
         let speed = choice.speed.times();
         let seconds = |t: f64| to(t / speed, 0.01);
         let mut tracks = join(w.out);
-        for key in tracks.iter_mut().flat_map(|t| &mut t.1) {
-            key.second = seconds(key.second);
+        for (_, keys) in &mut tracks {
+            for key in keys.iter_mut() {
+                key.second = seconds(key.second);
+            }
+            // What changes at once still has two keys when it goes faster.
+            for i in (1..keys.len()).rev() {
+                if keys[i - 1].second >= keys[i].second {
+                    keys[i - 1].second = to(keys[i].second - 0.01, 0.01);
+                }
+            }
         }
         Ok(Clip {
             length: seconds(movement.length),
             fade: movement.fade,
             tracks,
+            pieces: w.pieces,
         })
     }
 }
@@ -776,7 +977,7 @@ fn join(all: Vec<(String, Vec<Key>)>) -> Vec<(String, Vec<Key>)> {
 }
 
 /// The headings of a character file that begin a section, each with where its text begins and ends.
-fn sections(data: &str) -> Vec<(&str, std::ops::Range<usize>)> {
+pub fn sections(data: &str) -> Vec<(&str, std::ops::Range<usize>)> {
     let mut out: Vec<(&str, std::ops::Range<usize>)> = vec![];
     let mut at = 0;
     for line in data.split_inclusive('\n') {
@@ -800,16 +1001,29 @@ fn sections(data: &str) -> Vec<(&str, std::ops::Range<usize>)> {
     out
 }
 
-/// character.toml with the movement as a new clip at its end, and what the clip is called: the name of the movement, or
-/// with a number behind it if there is one already.
+/// Both files with the movement as a new clip at the end of character.toml, and what the clip is called: the name of the
+/// movement, or with a number behind it if there is one already. What it draws and the character does not have yet comes
+/// into drawing.svg.
 pub fn add(
-    data: &str,
+    [data, drawing]: [&str; 2],
     body: &Body,
     movement: &Movement,
     choice: Choice,
-) -> Result<(String, String), String> {
+) -> Result<([String; 2], String), String> {
     let clip = body.clip(movement, choice)?;
-    let there = sections(data);
+    let [data, drawing] = match body.top.filter(|_| !clip.pieces.is_empty()) {
+        Some(top) => {
+            let head = &body.c.file.head.bones[body.tops].name;
+            art::put(
+                [data, drawing],
+                &clip.pieces,
+                body.drawn.as_ref(),
+                (head, top),
+            )?
+        }
+        None => [data.into(), drawing.into()],
+    };
+    let there = sections(&data);
     // The character knows its clips also where the heading is written in another way.
     let taken = |name: &str| {
         let mut all = there.iter();
@@ -823,7 +1037,8 @@ pub fn add(
     }
     let line = if data.contains("\r\n") { "\r\n" } else { "\n" };
     let text = format!("[clip.{name}]\n{}", clip.lines()).replace('\n', line);
-    Ok((format!("{}{line}{line}{text}", data.trim_end()), name))
+    let data = format!("{}{line}{line}{text}", data.trim_end());
+    Ok(([data, drawing], name))
 }
 
 /// character.toml with this clip once more, as another choice makes it. Comments stay: those among its keys go before

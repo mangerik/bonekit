@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 320">
+<path id="bell" d="M150 40C210 40 226 100 232 170C236 210 250 226 262 240H38C50 226 64 210 68 170C74 100 90 40 150 40Z" fill="#F4B63F"/>
+<circle id="clapper" cx="150" cy="262" r="24" fill="#B87414"/>
+</svg>

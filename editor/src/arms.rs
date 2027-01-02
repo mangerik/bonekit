@@ -24,13 +24,13 @@ fn is_seen(scene: &Scene, one: usize) -> bool {
 }
 
 /// Every shape that is seen, without groups.
-fn shapes(scene: &Scene) -> impl Iterator<Item = usize> {
+pub fn shapes(scene: &Scene) -> impl Iterator<Item = usize> {
     (1..scene.elements.len())
         .filter(|i| !scene.elements[*i].mesh.points.is_empty() && is_seen(scene, *i))
 }
 
 /// Where these lie in the drawing, with their lines. The rim, which has faded out, does not count.
-fn bounds(scene: &Scene, which: impl Iterator<Item = usize>) -> Option<Rect> {
+pub fn bounds(scene: &Scene, which: impl Iterator<Item = usize>) -> Option<Rect> {
     let points = which.flat_map(|i| &scene.elements[i].mesh.anchors);
     let points = points.map(|p| Rect::new(p[0], p[1], p[0], p[1]));
     points.reduce(|a, b| a.union(b))
@@ -58,7 +58,7 @@ pub fn inside<'s>(scene: &'s Scene, which: &'s [usize]) -> impl Iterator<Item = 
     shapes(scene).filter(|i| which.iter().any(|w| scene.within(*i, *w)))
 }
 
-fn covers(scene: &Scene, one: usize, at: Point) -> bool {
+pub fn covers(scene: &Scene, one: usize, at: Point) -> bool {
     let mesh = &scene.elements[one].mesh;
     let corner = |i: u32| {
         let [x, y] = mesh.points[i as usize];
@@ -153,7 +153,7 @@ pub fn hand(scene: &Scene, arm: &Arm) -> Point {
 }
 
 /// A name that nothing in the drawing has yet.
-fn fresh(scene: &Scene, name: &str) -> String {
+pub fn fresh(scene: &Scene, name: &str) -> String {
     let taken = |name: &str| scene.elements.iter().any(|e| e.id.as_deref() == Some(name));
     let more = (2..).map(|n| format!("{name}_{n}"));
     let mut all = std::iter::once(name.to_string()).chain(more);
@@ -163,36 +163,42 @@ fn fresh(scene: &Scene, name: &str) -> String {
 /// A piece of the drawing that moves by itself, by its name, and the arm that it is.
 type Piece = (String, Option<usize>);
 
-struct Cut {
-    drawing: String,
-    scene: Scene,
-    /// The names of the arms in the drawing.
-    arms: Vec<String>,
+pub struct Cut {
+    pub drawing: String,
+    pub scene: Scene,
+    /// The names of the arms in the drawing, or of whatever else is cut out.
+    pub arms: Vec<String>,
 }
 
 impl Cut {
     /// Gives every arm one name, so that nothing depends on numbers any more.
     fn new(drawing: &str, arms: &[Arm]) -> Result<Cut, String> {
+        let each: Vec<(&[usize], &str)> = arms.iter().map(|a| (&a.shapes[..], "arm")).collect();
+        Cut::of(drawing, &each)
+    }
+
+    /// The same for anything: its elements, and what it is called if they have to go into a group.
+    pub fn of(drawing: &str, arms: &[(&[usize], &str)]) -> Result<Cut, String> {
         let mut out = Cut {
             drawing: drawing.into(),
             scene: Scene::read(drawing, None)?,
             arms: vec![],
         };
-        let all: Vec<usize> = arms.iter().flat_map(|a| a.shapes.iter().copied()).collect();
+        let all: Vec<usize> = arms.iter().flat_map(|a| a.0.iter().copied()).collect();
         if all.is_empty() {
             return Ok(out);
         }
         let (text, ids) = edit::named(&out.drawing, &all)?;
         out.take(text)?;
         let mut ids = ids.into_iter();
-        for arm in arms {
-            let own: Vec<String> = ids.by_ref().take(arm.shapes.len()).collect();
+        for (shapes, name) in arms {
+            let own: Vec<String> = ids.by_ref().take(shapes.len()).collect();
             if let [one] = &own[..] {
                 out.arms.push(one.clone());
                 continue;
             }
             let which: Vec<usize> = own.iter().filter_map(|id| out.find(id)).collect();
-            let name = fresh(&out.scene, "arm");
+            let name = fresh(&out.scene, name);
             let (text, _) = edit::group(&out.drawing, &which, &name)?;
             out.take(text)?;
             out.arms.push(name);
@@ -200,13 +206,13 @@ impl Cut {
         Ok(out)
     }
 
-    fn take(&mut self, text: String) -> Result<(), String> {
+    pub fn take(&mut self, text: String) -> Result<(), String> {
         self.scene = Scene::read(&text, None)?;
         self.drawing = text;
         Ok(())
     }
 
-    fn find(&self, id: &str) -> Option<usize> {
+    pub fn find(&self, id: &str) -> Option<usize> {
         let mut all = self.scene.elements.iter();
         all.position(|e| e.id.as_deref() == Some(id))
     }
@@ -219,10 +225,15 @@ impl Cut {
         let seen = |i: &usize| inside(scene, &[*i]).next().is_some();
         let kids: Vec<usize> = scene.kids(up).filter(seen).collect();
         let many = kids.len() > PIECES;
+        // A traced picture only counts its shapes: t1, t2 and so on are no names.
+        let is_name = |id: &String| {
+            let number = id.strip_prefix('t').unwrap_or("-");
+            number.is_empty() || !number.chars().all(|c| c.is_ascii_digit())
+        };
         let mut runs: Vec<(Vec<usize>, bool)> = vec![];
         for kid in kids {
             let whole = arms.iter().any(|a| scene.within(*a, kid));
-            let loose = !whole && (many || scene.elements[kid].id.is_none());
+            let loose = !whole && (many || !scene.elements[kid].id.as_ref().is_some_and(is_name));
             match runs.last_mut() {
                 Some((run, true)) if loose => run.push(kid),
                 _ => runs.push((vec![kid], loose)),
@@ -253,7 +264,7 @@ impl Cut {
 }
 
 /// A place in the file: whole numbers, as somebody would write them, unless the drawing is small.
-fn place(at: Point, scene: &Scene) -> String {
+pub fn place(at: Point, scene: &Scene) -> String {
     let small = scene
         .frame
         .is_some_and(|f| f.width().max(f.height()) < 100.0);
@@ -336,19 +347,16 @@ pub fn turns(data: &str, scene: &Scene, one: usize) -> Option<Point> {
     joint.map(|j| Point::from((j.at[0], j.at[1]))).next()
 }
 
-/// The text with another name in every place where this one stands as a whole word.
-fn call(text: &str, was: &str, is: &str) -> String {
-    let part = |c: char| c.is_alphanumeric() || c == '_' || c == '-';
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(at) = rest.find(was) {
-        let end = at + was.len();
-        let alone = !rest[..at].ends_with(part) && !rest[end..].starts_with(part);
-        out += &rest[..at];
-        out += if alone { is } else { was };
-        rest = &rest[end..];
+/// The data in which a bone or a part has another name, wherever it is meant.
+pub fn call(data: &str, was: &str, is: &str) -> Result<String, String> {
+    let mut places = Outline::read(data).map_err(unread)?.uses(was);
+    places.sort_by_key(|p| std::cmp::Reverse(p.start));
+    let mut out = data.to_string();
+    for place in places {
+        let new = data[place.clone()].replacen(was, is, 1);
+        out.replace_range(place, &new);
     }
-    out + rest
+    Ok(out)
 }
 
 /// The two files of a character with these arms as well. Each is cut out of the part that it was drawn in.
@@ -356,13 +364,11 @@ pub fn add([data, drawing]: [&str; 2], arms: &[Arm]) -> Result<[String; 2], Stri
     if data.trim().is_empty() {
         return stand(drawing, arms);
     }
-    let unread = |_| "character.toml cannot be read".to_string();
     let outline = Outline::read(data).map_err(unread)?;
     let taken = outline.section("bones");
     let taken: Vec<String> = taken.into_iter().map(|b| b.0).collect();
     let mut cut = Cut::new(drawing, arms)?;
     let names = bones(&cut.scene, arms, &taken);
-    let line = if data.contains("\r\n") { "\r\n" } else { "\n" };
     let mut out = data.to_string();
     for (n, arm) in arms.iter().enumerate() {
         let one = cut
@@ -385,7 +391,7 @@ pub fn add([data, drawing]: [&str; 2], arms: &[Arm]) -> Result<[String; 2], Stri
                     1 => names[n].clone(),
                     _ => format!("{}{}", names[n], i + 1),
                 };
-                out = call(&out, bone, &name);
+                out = call(&out, bone, &name)?;
                 // A part may have the same name, and that is the one in the drawing.
                 if let Some(same) = cut.find(bone) {
                     let text = edit::rename(&cut.drawing, same, &name)?;
@@ -397,62 +403,114 @@ pub fn add([data, drawing]: [&str; 2], arms: &[Arm]) -> Result<[String; 2], Stri
             }
             continue;
         }
-        let outline = Outline::read(&out).map_err(unread)?;
-        let parts = outline.section("parts");
-        let id = cut.arms[n].clone();
-        let mut at = cut.find(&id).ok_or("The arm is not in the drawing")?;
-        let part = loop {
-            let own = cut.scene.elements[at].id.as_deref();
-            if let Some(part) = parts.iter().find(|p| Some(&p.0[..]) == own) {
-                break part;
-            }
-            at = cut.scene.elements[at].up;
-            if at == 0 {
-                return Err("This belongs to no part of the character".into());
-            }
-        };
-        let bone = part.1.get("bone").and_then(|b| b.word());
-        let Some(bone) = bone.filter(|_| part.1.entries().len() == 1) else {
-            return Err(format!(
-                "This is drawn in \"{}\", which bends or hangs on something. Ask your agent to give it an arm.",
-                part.0
-            ));
-        };
-        let bone = bone.to_string();
-        let span = part.1.span();
-        let from = out[..span.start].rfind('\n').map_or(0, |i| i + 1);
-        let to = out[span.end..]
-            .find('\n')
-            .map_or(out.len(), |i| span.end + i);
-        let was_whole = part.0 == id;
-        let pieces = match was_whole {
-            true => vec![(id, Some(n))],
-            // Only this one is cut out here. Another one in the same part comes in its own turn.
-            false => cut.pieces(at)?,
-        };
-        let lines = pieces.iter().map(|(id, arm)| {
-            let bone = if *arm == Some(n) { &names[n] } else { &bone };
-            format!("{id:?} = {{ bone = {bone:?} }}")
-        });
-        let lines: Vec<String> = lines.collect();
-        let last = outline.section("bones").last().map(|b| b.1.span().end);
-        let last = last.ok_or("The character has no bones")?;
-        let last = last + out[last..].find('\n').unwrap_or(out[last..].len());
+        let bone;
+        (out, bone) = split(&out, &mut cut, n, Some(&names[n]), Way::Pieces, "an arm")?;
         let new = format!(
-            "{line}{} = [{bone:?}, {}]",
+            "{} = [{bone:?}, {}]",
             names[n],
             place(arm.joint, &cut.scene)
         );
-        drop(parts);
-        drop(outline);
-        // The one further down first, so that the other place stays right.
-        let mut changes = [(from..to, lines.join(line)), (last..last, new)];
-        changes.sort_by_key(|c| std::cmp::Reverse(c.0.start));
-        for (place, text) in changes {
-            out.replace_range(place, &text);
-        }
+        out = with_bone(&out, &new)?;
     }
     Ok([out, cut.drawing])
+}
+
+/// The data with one more bone, behind the others.
+pub fn with_bone(data: &str, new: &str) -> Result<String, String> {
+    let outline = Outline::read(data).map_err(unread)?;
+    let last = outline.section("bones").last().map(|b| b.1.span().end);
+    let last = last.ok_or("The character has no bones")?;
+    let last = last + data[last..].find('\n').unwrap_or(data[last..].len());
+    let back = usize::from(data[..last].ends_with('\r'));
+    let line = if data.contains("\r\n") { "\r\n" } else { "\n" };
+    let (before, after) = data.split_at(last - back);
+    Ok(format!("{before}{line}{new}{after}"))
+}
+
+fn unread<E>(_: E) -> String {
+    "character.toml cannot be read".into()
+}
+
+/// How something is taken out of the part that it was drawn in.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Way {
+    /// It comes right in front of that part, which stays as it is.
+    Front,
+    /// That part is cut into all its pieces.
+    Pieces,
+}
+
+/// The data in which the n-th of these is a part of its own and no longer in the one that holds it. It hangs on `bone`, or
+/// where it did. Gives the bone of the part that it was in, too.
+pub fn split(
+    data: &str,
+    cut: &mut Cut,
+    n: usize,
+    bone: Option<&str>,
+    way: Way,
+    what: &str,
+) -> Result<(String, String), String> {
+    let outline = Outline::read(data).map_err(unread)?;
+    let parts = outline.section("parts");
+    let id = cut.arms[n].clone();
+    let mut at = cut.find(&id).ok_or("It is not in the drawing")?;
+    let part = loop {
+        let own = cut.scene.elements[at].id.as_deref();
+        if let Some(part) = parts.iter().find(|p| Some(&p.0[..]) == own) {
+            break part;
+        }
+        at = cut.scene.elements[at].up;
+        if at == 0 {
+            return Err("This belongs to no part of the character".into());
+        }
+    };
+    let was = part.1.get("bone").and_then(|b| b.word());
+    if part.0 == id && bone.is_none() {
+        // It is a part already.
+        let last = part.1.get("bones").and_then(|b| b.words().pop());
+        let on = was.or(last).ok_or("This hangs on no bone")?;
+        return Ok((data.into(), on.into()));
+    }
+    let plain = part.1.entries().len() == 1 || way == Way::Front && part.1.get("on").is_none();
+    let Some(was) = was.filter(|_| plain) else {
+        return Err(format!(
+            "This is drawn in \"{}\", which bends or hangs on something. Ask your agent to give it {what}.",
+            part.0
+        ));
+    };
+    let span = part.1.span();
+    let from = data[..span.start].rfind('\n').map_or(0, |i| i + 1);
+    let to = data[span.end..]
+        .find('\n')
+        .map_or(data.len(), |i| span.end + i);
+    let to = to - usize::from(data[..to].ends_with('\r'));
+    let end = if data.contains("\r\n") { "\r\n" } else { "\n" };
+    if way == Way::Front && part.0 != id {
+        let one = cut.find(&id).ok_or("It is not in the drawing")?;
+        let up = cut.scene.elements[at].up;
+        let next = cut.scene.kids(up).find(|k| *k > at);
+        let (text, _) = edit::order(&cut.drawing, &[one], up, next)?;
+        cut.take(text)?;
+        let new = format!("{id:?} = {{ bone = {:?} }}", bone.unwrap_or(was));
+        return Ok((
+            format!("{}{end}{new}{}", &data[..to], &data[to..]),
+            was.into(),
+        ));
+    }
+    let pieces = match part.0 == id {
+        true => vec![(id, Some(n))],
+        // Only this one is cut out here. Another one in the same part comes in its own turn.
+        false => cut.pieces(at)?,
+    };
+    let lines = pieces.iter().map(|(id, arm)| {
+        let bone = bone.filter(|_| *arm == Some(n)).unwrap_or(was);
+        format!("{id:?} = {{ bone = {bone:?} }}")
+    });
+    let lines = lines.collect::<Vec<_>>().join(end);
+    Ok((
+        format!("{}{lines}{}", &data[..from], &data[span.end..]),
+        was.into(),
+    ))
 }
 
 #[cfg(test)]
@@ -544,8 +602,8 @@ mod tests {
     fn an_arm_with_a_joint_gets_its_name() {
         let far = shown(DRAWING, &[[50.0, 290.0]]);
         let [data, drawing] = stand(DRAWING, &[far]).unwrap();
-        let data =
-            call(&data, "arm_l", "far") + "[clip.lift]\nfar = [[0.0, 0], [0.5, 40], [1.0, 0]]\n";
+        let data = call(&data, "arm_l", "far").unwrap()
+            + "[clip.lift]\nfar = [[0.0, 0], [0.5, 40], [1.0, 0]]\n";
         let mut again = shown(&drawing, &[[50.0, 290.0]]);
         let scene = Scene::read(&drawing, None).unwrap();
         assert!(turns(&data, &scene, again.shapes[0]).is_some());

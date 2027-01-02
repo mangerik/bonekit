@@ -881,6 +881,7 @@ Editor terus mengamati filenya. Simpan gambar atau `character.toml` di program l
 - **Karakter game** melihat dulu apa yang sudah dimilikinya: berjalan, berlari, melompat, memukul, terluka, jatuh, dan bangun. Tekan salah satunya untuk melihatnya.
 - **Yang hanya gambar**, buatan sendiri atau dari program lain, bergerak sejak tekanan pertama. Ia mendapat `character.toml` di mana semuanya ikut dengan badannya. Di `drawing.svg`, bentuk tanpa nama dimasukkan ke grup atau diberi nama; rupanya tetap sama.
 - **Show me the arm** muncul kalau tidak ada lengan yang dikenal. Tekan lengannya di gambar, dan lengan kedua kalau ada. Kalau tangan atau lengan bajunya bentuk tersendiri, tekan juga. Titiknya adalah tempat lengan berputar: tempat itu dicarikan, dan Anda menariknya kalau letaknya salah. Lalu *Done*, dan gerakan yang butuh lengan ikut bisa. Lengan harus berupa bentuk sendiri: yang digambar menyatu dengan badan tidak bisa berputar.
+- **Show me the face** muncul kalau letak wajahnya belum diketahui. Tekan satu mata, lalu mata yang lain: yang digambar di dalam mata, dan alis di atasnya, ikut terbawa. Lalu tekan mulutnya, atau tempat mulut seharusnya kalau belum digambar; *It has no mouth* mencarikan tempat itu. Karakternya tetap terlihat seperti semula, dan kalau itu tidak bisa, tidak ada yang diubah dan editor mengatakannya. Sesudah *Done* karakter bisa marah, tertawa, bersin, dan pusing, masing-masing dengan mulut yang dibutuhkannya. Mata dan mulut harus berupa bentuk sendiri. *It has no face* untuk lonceng atau cangkir: ia mendapat pusing, yang bisa dikatakan bintangnya saja.
 
 Yang tidak cocok disebut di bawahnya beserta alasannya. Di komputer tanpa kartu grafis, atau dengan [gerakan yang dikurangi](#pengaturan), hanya kartu yang Anda tunjuk yang bermain. Tab berpindah dari kartu ke kartu, dan Enter mengambil satu.
 
@@ -1674,15 +1675,17 @@ bonekit move pip wave --arm left --size small --speed calm
 | | |
 |---|---|
 | Berkata | `wave` melambai, `nod` mengangguk, `shake_head` menggeleng, `point` menunjuk |
-| Merasa | `cheer` bersorak, `think` berpikir, `sad` sedih, `sleep` tidur, `surprised` kaget |
+| Merasa | `cheer` bersorak, `think` berpikir, `sad` sedih, `sleep` tidur, `surprised` kaget, `angry` marah, `laugh` tertawa, `sneeze` bersin, `dizzy` pusing |
 | Bergerak | `pop_in` muncul, `wobble` bergoyang, `wrong` bergetar karena salah |
 
-Setiap gerakan ditulis satu kali untuk semua, lalu dipaskan ke karakter Anda: ke sendinya, panjang lengannya, pose berdirinya, dan ukuran kepalanya, sehingga tidak ada tangan yang menutupi wajah. Yang tidak punya lengan melambai dengan sayap, kaki depan, kepala, atau seluruh badannya. Gerakan yang tidak bisa dilakukan badannya tidak ditawarkan: *think* butuh tangan kosong yang sampai ke dagu, dan *sleep* butuh mata yang bisa menutup. Untuk komponen ada `wave`, `pop_in`, `wobble`, dan `wrong`.
+Setiap gerakan ditulis satu kali untuk semua, lalu dipaskan ke karakter Anda: ke sendinya, panjang lengannya, pose berdirinya, dan ukuran kepalanya, sehingga tidak ada tangan yang menutupi wajah. Yang tidak punya lengan melambai dengan sayap, kaki depan, kepala, atau seluruh badannya. Gerakan yang tidak bisa dilakukan badannya tidak ditawarkan: *think* butuh tangan kosong yang sampai ke dagu, *sleep* butuh mata yang bisa menutup, dan *angry*, *laugh*, *sneeze*, serta *dizzy* butuh wajah. Untuk komponen ada `wave`, `pop_in`, `wobble`, dan `wrong`.
 
 - **Lengan dikenali dari nama tulangnya**: `lengan`, `tangan`, `sayap`, `arm`, `hand`, `wing`, `paw`, atau `flipper`, seperti `arm_l` atau `tangan_kiri`. Nama lain tidak ditebak. Kalau begitu hanya gerakan seluruh badan yang ditawarkan.
 - **Tidak ada yang ditimpa.** Kalau `[clip.wave]` sudah ada, yang baru menjadi `[clip.wave_2]`.
 - **Ini baru awalnya.** Yang ditulis adalah klip biasa. Lihat hasilnya, `bonekit look pip --clip wave --moments 12`, lalu ubah kuncinya sampai cocok dengan karakter ini: yang pemalu melambai kecil dan terlambat, yang berat melambai pelan.
-- **Wajah yang hanya digambar tetap seperti itu.** *Sad* menurunkan kepala dan kelopak mata serta menghilangkan senyum, kalau `[face]` memilikinya. Kalau mata dan mulut menyatu dengan badan, hanya posenya yang bisa bercerita.
+- **Empat di antaranya menggambar mulut.** *Angry* mendapat mulut cemberut dan gigi terkatup, *laugh* mulut terbuka, *sneeze* mulut bulat dan semburan, *dizzy* bintang yang berputar di atas kepala, dan masing-masing mata yang cocok. Semuanya digambar ke dalam `drawing.svg` dengan garis dan ukuran wajah yang sudah ada, di tempat mulutnya, dan hanya terlihat di klip itu. Bagiannya bernama `mouth_frown`, `eyes_joy`, `dizzy_star_a`, dan seterusnya. Silakan gambar ulang dengan gaya Anda sendiri: gerakan berikutnya memakai yang sudah ada.
+- **Letak wajahnya harus diketahui.** `[face]` dan `[eyes]` mengatakannya. Kalau wajahnya hanya digambar, nama bagiannya yang mengatakannya: `eyes`, atau `eye_l` dan `eye_r`, serta `mouth` atau `mulut`. Kalau tidak ada mulut, tulang bernama `mouth` menunjukkan tempatnya. Paruh membuka dan tidak digambari. Di editor tidak ada yang perlu diberi nama: [tekan wajahnya satu kali](#menambah-gerakan). Tanpa wajah hanya *dizzy* yang cocok, untuk benda yang memang tidak punya wajah: wajah yang digambar tetapi tidak diberi nama akan tetap tersenyum di bawah bintang.
+- **Gerakan lainnya membiarkan wajah yang digambar.** *Sad* menurunkan kepala dan kelopak mata serta menghilangkan senyum, kalau `[face]` memilikinya. Kalau mata dan mulut menyatu dengan badan, hanya posenya yang bisa bercerita.
 
 ### Warna lain di satu klip
 

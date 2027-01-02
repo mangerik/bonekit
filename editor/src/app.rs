@@ -666,8 +666,8 @@ impl App {
         true
     }
 
-    /// The chat with words to begin with, for the character in view, or for a copy of Kirana when there is none.
-    fn try_colour(&mut self, ctx: &egui::Context) {
+    /// The ready-made movements for the character in view, or for a copy of Kirana when there is none.
+    fn try_movements(&mut self, ctx: &egui::Context) {
         let own = self.tab.document.as_ref().filter(|d| d.is_folder());
         let own = own.and_then(|d| d.character.as_ref());
         if !own.is_some_and(|c| !crate::thing::is_ui(&c.character)) {
@@ -680,10 +680,8 @@ impl App {
                 }
             }
         }
-        (self.tab.mode, self.tab.design) = (Mode::Watch, false);
-        if self.tab.chat.draft.is_empty() {
-            self.tab.chat.draft = "Let it get a fright and jump".into();
-        }
+        self.tab.mode = Mode::Watch;
+        self.tab.add.open = true;
     }
 
     /// Opens a drawing of another program. It is copied, so that its own file stays as it is.
@@ -3172,7 +3170,7 @@ impl App {
             Some(news::Asked::Try) => {
                 self.news = None;
                 self.close_pages();
-                self.try_colour(ui.ctx());
+                self.try_movements(ui.ctx());
             }
             None => {}
         }

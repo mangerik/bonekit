@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-bonekit-core = { version = "0.1.0-alpha.24", path = "../core" }
+bonekit-core = { version = "0.1.0-alpha.25", path = "../core" }
 # Without std, as kurbo in crates/core: the same words have to give the same bytes on every system.
 harfrust = { version = "0.15.0", default-features = false, features = ["libm"] }
 kurbo = { version = "0.13.2", default-features = false, features = ["libm"] }

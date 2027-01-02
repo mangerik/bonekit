@@ -4,6 +4,9 @@ use bonekit_play::{Character, Pose};
 use kurbo::{Point, Vec2};
 use libm::{atan2, cos, sin};
 
+use crate::art::Top;
+use crate::face::{Face, Looks, is_ear};
+
 const DEGREE: f64 = std::f64::consts::PI / 180.0;
 /// Words in the name of a bone that make it an arm. Others are never guessed.
 const ARMS: [&str; 9] = [
@@ -137,10 +140,52 @@ pub struct Body<'c> {
     /// Right under the mouth, or at the lower edge of the head.
     pub chin: Option<Point>,
     pub(crate) stands: Pose,
+    pub(crate) looks: Option<Looks>,
+    /// Its mouth and its eyes, as they are drawn.
+    pub(crate) drawn: Option<Face>,
+    /// Ears and the like, which come after the head.
+    pub(crate) ears: Vec<usize>,
+    /// Where stars go round, and the bone that they follow.
+    pub(crate) top: Option<Top>,
+    pub(crate) tops: usize,
+}
+
+/// Lower and higher corner of what it is made of, without what was drawn for a movement and is not seen.
+fn bounds(c: &Character) -> [[f32; 2]; 2] {
+    let ready = |name: &str| {
+        let show = format!("{name}.show");
+        let hidden = c
+            .channels
+            .iter()
+            .any(|k| k.name == show && k.rest[0] == 0.0);
+        hidden && crate::art::is_ready(name)
+    };
+    let (own, made): (Vec<_>, Vec<_>) = c
+        .skins
+        .iter()
+        .zip(&c.file.head.skins)
+        .partition(|(_, h)| !h.parts.iter().any(|p| ready(&p.name)));
+    if made.is_empty() {
+        return c.bounds;
+    }
+    let mut out = [[f32::MAX; 2], [f32::MIN; 2]];
+    for p in own.iter().flat_map(|s| &s.0.mesh.points) {
+        for n in 0..2 {
+            out[0][n] = out[0][n].min(p[n]);
+            out[1][n] = out[1][n].max(p[n]);
+        }
+    }
+    out
 }
 
 impl<'c> Body<'c> {
-    pub fn of(c: &'c Character) -> Body<'c> {
+    /// Whether it is known where its eyes are, so that a mouth can be drawn for it.
+    pub fn has_face(&self) -> bool {
+        self.drawn.is_some() && self.top.is_some()
+    }
+
+    /// `data` and `drawing` are the two files that the character was made of.
+    pub fn of(c: &'c Character, [data, drawing]: [&str; 2]) -> Body<'c> {
         let head = &c.file.head;
         let ui = head.fitted.is_some();
         let idle = c.clip("idle").expect("looked up when the file was read");
@@ -271,7 +316,10 @@ impl<'c> Body<'c> {
         let tall = match head.fitted {
             Some(b) => b[3],
             None if head.collision[1] > 0.0 => head.collision[1],
-            None => f64::from(c.bounds[1][1] - c.bounds[0][1]),
+            None => {
+                let [low, high] = bounds(c);
+                f64::from(high[1] - low[1])
+            }
         };
         let two_legs = c.bone("an_u").is_some() || c.bone("ln_u").is_some();
         let eyes = the_face.map(|f| &f.eyes).filter(|e| !e.is_empty());
@@ -327,6 +375,38 @@ impl<'c> Body<'c> {
         paws.sort_by(|a, b| c.legs[*b].ball.x.total_cmp(&c.legs[*a].ball.x));
         paws.truncate(2);
         paws.sort_by(|a, b| c.legs[*b].ball.y.total_cmp(&c.legs[*a].ball.y));
+        let looks = Looks::read(data, drawing).filter(|_| !ui);
+        let drawn = looks.as_ref().and_then(Looks::face);
+        let tops = found.or(trunk).unwrap_or(0);
+        let carries = |name: &str| {
+            let bone = c.bone(name);
+            bone.is_some_and(|b| match found {
+                Some(head) => under(b, head) && !swings(b),
+                None => b == tops,
+            })
+        };
+        let on_it = |name: &str| c.bone(name).is_some_and(|b| under(b, tops));
+        let tips = looks.as_ref().and_then(|l| l.crown(&on_it, true));
+        let top = looks
+            .as_ref()
+            .and_then(|l| l.crown(&carries, false))
+            .map(|r| {
+                let wide = r.width().clamp(0.3 * tall, 1.1 * tall);
+                let star = 0.085 * wide;
+                Top {
+                    // Drawn on the head, so that the character is not larger with them.
+                    at: Point::new(r.center().x, r.y0 + 1.8 * star),
+                    around: 0.3 * wide,
+                    // Halfway up the ears. One that is very long stays behind them.
+                    lift: tips.map_or(0.0, |t| (0.6 * (r.y0 - t.y0)).clamp(0.0, 2.0 * star)),
+                    star,
+                }
+            });
+        let ears = (0..bones.len()).filter(|b| {
+            let first = c.parents[*b].is_none_or(|p| !is_ear(&bones[p].name));
+            solid(*b) && is_ear(&bones[*b].name) && first
+        });
+        let ears = ears.collect();
         let face = Edge::around(seen.clone());
         let edge = Edge::around(if of_head.len() > 2 { of_head } else { seen });
         Body {
@@ -344,6 +424,11 @@ impl<'c> Body<'c> {
             eyes: Edge::around(only_eyes),
             chin,
             stands,
+            looks,
+            drawn,
+            ears,
+            top,
+            tops,
         }
     }
 

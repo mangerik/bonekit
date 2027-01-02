@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<path id="body" d="M20 92C10 60 24 24 52 22C80 20 94 50 86 92Z" fill="#33354A"/>
+<g transform="translate(60 48) rotate(14) scale(.5)">
+<g id="eyes"><circle cx="-14" cy="0" r="7" fill="#FFFFFF"/><circle cx="14" cy="0" r="7" fill="#FFFFFF"/><circle cx="-12" cy="1" r="3.5" fill="#15161F"/><circle cx="16" cy="1" r="3.5" fill="#15161F"/></g>
+<path id="smile" d="M-8 14Q0 21 8 14" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+</g>
+</svg>

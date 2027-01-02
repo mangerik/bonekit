@@ -1,7 +1,10 @@
 //! Ready-made movements: a wave, a nod, a cheer. Each is written once, in moves.toml, for what a body has and not for one
-//! body, and becomes an ordinary clip of character.toml, fitted to the joints and the pose of the character that gets it.
+//! body, and becomes an ordinary clip of character.toml, fitted to the joints and the pose of the character that gets it. Those
+//! that need another face, such as an angry one, draw it into drawing.svg as parts of their own.
 
+mod art;
 mod body;
+mod face;
 mod recipe;
 mod write;
 
@@ -17,6 +20,6 @@ mod tests {
         let count = names.len();
         names.sort();
         names.dedup();
-        assert_eq!((names.len(), count), (12, 12));
+        assert_eq!((names.len(), count), (16, 16));
     }
 }

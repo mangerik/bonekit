@@ -1,0 +1,13 @@
+[character]
+kind = "mascot"
+origin = [52, 92]
+shadow = [30, 3]
+
+[bones]
+root = ["", [52, 92]]
+body = ["root", [52, 90]]
+
+[parts]
+body = { bone = "body" }
+eyes = { bone = "body" }
+smile = { bone = "body" }

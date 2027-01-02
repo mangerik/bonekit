@@ -1,0 +1,15 @@
+[character]
+kind = "mascot"
+origin = [190, 470]
+shadow = [90, 10]
+
+[bones]
+root = ["", [190, 470]]
+body = ["root", [190, 460]]
+head = ["body", [195, 325]]
+
+[parts]
+body = { bone = "body" }
+head = { bone = "head" }
+eye = { bone = "head" }
+mouth = { bone = "head" }

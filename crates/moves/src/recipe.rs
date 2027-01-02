@@ -45,6 +45,8 @@ pub enum With {
     Head,
     /// Eyes that can shut.
     Eyes,
+    /// A mouth and eyes, or a place for them.
+    Face,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]
@@ -66,7 +68,7 @@ pub enum V {
     By {
         by: Vec<f64>,
     },
-    /// `rest`, or a place that the hand goes to: `chin` or `elbow` of the other arm.
+    /// `rest`, or a place that the hand goes to: `chin` or `elbow` of the other arm. Of a brow: `angry` or `worried`.
     Word(String),
 }
 
@@ -115,6 +117,21 @@ pub struct Way {
     pub brow: Option<Keys>,
     pub mouth: Option<Keys>,
     pub pupil: Option<Keys>,
+    /// Ears and what stands up like them.
+    pub ears: Option<Keys>,
+    /// The mouths that are drawn for it, each from one second to another: `frown`, `clenched`, `laugh` or `round`. A beak
+    /// has no other mouth, and follows `mouth`.
+    #[serde(default)]
+    pub mouths: Vec<(String, f64, f64)>,
+    /// Shut eyes that laugh, `joy`, or are pressed together, `pinch`.
+    #[serde(default)]
+    pub shut: Vec<(String, f64, f64)>,
+    /// Brows of its own for a face that has none, from one second to another.
+    pub brows: Option<[f64; 2]>,
+    /// The spray of a sneeze.
+    pub spray: Option<[f64; 2]>,
+    /// So often the stars go round above it, and its eyes with them.
+    pub stars: Option<f64>,
 }
 
 /// All of them, in the order in which they are shown.

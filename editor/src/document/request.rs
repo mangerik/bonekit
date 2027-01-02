@@ -63,20 +63,123 @@ pub(super) fn free_name(name: &str, taken: impl Fn(&str) -> bool) -> String {
     free
 }
 
-/// `theirs` with the clips that `mine` has at its end and `base` does not have, such as a ready-made movement. A name
-/// that both have used gets a number. None if `mine` has changed anything else.
+/// Where a ready-made movement writes what it draws, a line for each name.
+const DRAWN: [&str; 4] = ["bones", "parts", "face_parts", "rest"];
+
+/// The name of a heading such as [parts].
+fn heading(line: &str) -> Option<&str> {
+    let name = line.strip_prefix('[')?.split_once(']')?.0.trim();
+    let part = |c: char| c.is_alphanumeric() || "_-.".contains(c);
+    (name.starts_with(char::is_alphabetic) && name.chars().all(part)).then_some(name)
+}
+
+fn key(line: &str) -> Option<&str> {
+    line.split_once(" = ").map(|l| l.0.trim())
+}
+
+/// Whether a ready-made movement writes such a line for what it draws.
+fn drawn(section: &str, line: &str) -> bool {
+    let Some((key, value)) = line.split_once(" = ") else {
+        return false;
+    };
+    match section {
+        "bones" => value.starts_with('['),
+        "parts" | "face_parts" => value.starts_with('{'),
+        "rest" => key.ends_with(".show\"") && value == "0",
+        _ => false,
+    }
+}
+
+/// `theirs` with what `mine` has and `base` does not have, as far as a ready-made movement brings it: clips at the end,
+/// and lines for what it draws. A clip whose name both have used gets a number. None if `mine` has changed anything else.
 fn with_new_clips(base: &str, mine: &str, theirs: &str) -> Option<String> {
+    let mut was = base.lines().filter(|l| !l.trim().is_empty()).peekable();
+    let (mut section, mut before) = ("", None);
+    // The section, the name in front of it there, and the line.
+    let mut new: Vec<(&str, Option<&str>, &str)> = vec![];
+    let (mut at, mut clips) = (0, mine.len());
+    for line in mine.split_inclusive('\n') {
+        let here = at;
+        at += line.len();
+        let line = line.trim_end();
+        if line.is_empty() {
+            continue;
+        }
+        let is_old = was.peek().is_some_and(|w| w.trim_end() == line);
+        if is_old {
+            was.next();
+        }
+        if let Some(name) = heading(line) {
+            (section, before) = (name, None);
+            if !is_old && was.peek().is_none() && name.starts_with("clip.") {
+                clips = here;
+                break;
+            }
+            if !is_old && !DRAWN.contains(&name) {
+                return None;
+            }
+            continue;
+        }
+        if !is_old {
+            if !drawn(section, line) {
+                return None;
+            }
+            new.push((section, before, line));
+        }
+        before = key(line).or(before);
+    }
+    if was.next().is_some() || clips == mine.len() {
+        return None;
+    }
+    let mut out: Vec<String> = theirs.trim_end().lines().map(String::from).collect();
+    for (section, before, line) in new {
+        let of = |l: &String| heading(l).map(String::from);
+        let from = match out.iter().position(|l| of(l).as_deref() == Some(section)) {
+            Some(from) => from,
+            None => {
+                out.extend([String::new(), format!("[{section}]")]);
+                out.len() - 1
+            }
+        };
+        let own = out[from + 1..].iter().take_while(|l| of(l).is_none());
+        let own: Vec<&String> = own.collect();
+        if let Some(same) = own.iter().find(|l| key(l) == key(line)) {
+            // Both have made the same movement. Something else under this name is for a person to decide.
+            if same.trim_end() != line {
+                return None;
+            }
+            continue;
+        }
+        let last = own.iter().rposition(|l| !l.trim().is_empty());
+        let after = own
+            .iter()
+            .position(|l| before.is_some() && key(l) == before);
+        let place = after.or(last).map_or(from + 1, |n| from + 2 + n);
+        out.insert(place, line.into());
+    }
+    let end = if theirs.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let gap = &mine[mine[..clips].trim_end().len()..clips];
+    Some(with_clips(
+        base,
+        &format!("{gap}{}", &mine[clips..]),
+        &out.join(end),
+    ))
+}
+
+/// `theirs` with these clips at its end.
+fn with_clips(base: &str, new: &str, theirs: &str) -> String {
     let clip = |line: &str| Some(line.strip_prefix("[clip.")?.split_once(']')?.0.to_string());
-    let new = mine.strip_prefix(base.trim_end())?;
-    let mut lines = new.lines().map(str::trim).filter(|l| !l.is_empty());
-    clip(lines.next()?)?;
     let mut taken: Vec<String> = theirs
         .lines()
         .chain(base.lines())
         .filter_map(clip)
         .collect();
     let own: Vec<String> = new.lines().filter_map(clip).collect();
-    let mut out = theirs.trim_end().to_string();
+    let mut out = theirs.to_string();
     for line in new.split_inclusive('\n') {
         let Some(name) = clip(line) else {
             out += line;
@@ -91,7 +194,7 @@ fn with_new_clips(base: &str, mine: &str, theirs: &str) -> Option<String> {
         out += &format!("[clip.{free}]{end}");
         taken.push(free);
     }
-    Some(out)
+    out
 }
 
 /// The first tag of an element, with its end, or it would be found in one that says more.
@@ -634,6 +737,57 @@ mod tests {
         let more = format!("{}x = 1\n{}", base, clip("nod", 4));
         assert_eq!(with_new_clips(base, &more, &agent), None);
         end(document, &folder);
+    }
+
+    /// A laugh is drawn as well, so it changes more than the end of both files.
+    #[test]
+    fn a_laugh_that_was_added_meanwhile_stays_with_its_mouth() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters/_mascot");
+        let read = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
+        let base = FILES.map(read);
+        let add = |texts: &[String; 2], name: &str| {
+            let built = bonekit_core::compile_text("pip", &texts[0], &texts[1]);
+            let bytes = built.map_err(|p| p[0].to_string()).unwrap().bytes;
+            let c = bonekit_play::Character::read(&bytes).unwrap();
+            let both = [&texts[0][..], &texts[1]];
+            let body = bonekit_moves::Body::of(&c, both);
+            let movement = bonekit_moves::named(name).unwrap();
+            bonekit_moves::add(both, &body, movement, Default::default())
+                .unwrap()
+                .0
+        };
+        for agents in ["nothing", "laugh", "angry"] {
+            let folder = folder(&format!("laugh-{agents}"));
+            for (file, text) in FILES.iter().zip(&base) {
+                std::fs::write(folder.join(file), text).unwrap();
+            }
+            let mut document = Document::open(&folder, &egui::Context::default());
+            document.lend(vec![]);
+            let mine = add(&add(&base, "laugh"), "dizzy");
+            document.turn_into(mine.clone());
+            // The agent nods in another way, and makes a movement too, or none.
+            let mut theirs = base.clone();
+            theirs[0] = theirs[0].replacen("length = 1.8", "length = 1.85", 1);
+            assert_ne!(theirs[0], base[0]);
+            if agents != "nothing" {
+                theirs = add(&theirs, agents);
+            }
+            for (file, text) in FILES.iter().zip(&theirs) {
+                std::fs::write(folder.join(file), text).unwrap();
+            }
+            let answer = document.take_answer().unwrap();
+            assert!(answer.refused.is_none(), "{agents}: {:?}", answer.refused);
+            let has = |words: &str| document.text.contains(words);
+            assert!(
+                has("length = 1.85") && has("[clip.dizzy]") && has("\"dizzy_star_a.show\" = 0")
+            );
+            assert_eq!(has("[clip.laugh_2]"), agents == "laugh");
+            assert_eq!(document.drawing.matches("id=\"mouth_laugh\"").count(), 1);
+            assert!(document.drawing.contains("id=\"dizzy_star_c\""));
+            document.undo();
+            assert_eq!([&document.text, &document.drawing], [&mine[0], &mine[1]]);
+            end(document, &folder);
+        }
     }
 
     #[test]

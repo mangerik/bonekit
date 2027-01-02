@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 800">
+<g id="body"><path id="body_s" d="M350 180C480 180 540 330 540 470C540 620 460 700 350 700C240 700 160 620 160 470C160 330 220 180 350 180Z" fill="#2A56FF"/><ellipse cx="270" cy="290" rx="34" ry="62" transform="rotate(22 270 290)" fill="#5578FF"/></g>
+<g id="knob"><circle cx="420" cy="180" r="30" fill="#2A56FF"/></g>
+<g id="cheeks"><ellipse cx="235" cy="500" rx="28" ry="18" fill="#FFD04D"/><ellipse cx="465" cy="500" rx="28" ry="18" fill="#FFD04D"/></g>
+<circle id="eye" cx="290" cy="440" r="44" fill="#0E1730"/>
+<circle id="eye_r" cx="410" cy="440" r="44" fill="#0E1730"/>
+<circle id="iris" cx="290" cy="440" r="40" fill="#0E1730"/>
+<circle id="pupil" cx="290" cy="440" r="8" fill="#0E1730"/>
+<circle id="glint" cx="302" cy="424" r="11" fill="#FFFFFF"/>
+<path id="lid" d="M235 340H345V396H235Z" fill="#2A56FF"/>
+<path id="lid_low" d="M235 484H345V540H235Z" fill="#2A56FF"/>
+<path id="brow_l" d="M250 372L330 386" fill="none" stroke="#0E1730" stroke-width="14" stroke-linecap="round"/>
+<path id="brow_r" d="M370 386L450 372" fill="none" stroke="#0E1730" stroke-width="14" stroke-linecap="round"/>
+<ellipse id="mouth" cx="350" cy="530" rx="22" ry="18" fill="#0E1730"/>
+<path id="smile" d="M322 522Q350 546 378 522" fill="none" stroke="#0E1730" stroke-width="9" stroke-linecap="round"/>
+</svg>

@@ -57,7 +57,7 @@ Turns a character folder (drawing.svg and character.toml) into one character fil
                                            fonts and the rest
   bonekit text <folder> \"<words>\" --id <name>
                                            says something else with the words that are there
-  bonekit move <folder>                    lists the ready-made movements that fit the character: wave, nod, cheer, sad
+  bonekit move <folder>                    lists the ready-made movements that fit the character: wave, nod, cheer, laugh
                                            and more, and why the others do not
   bonekit move <folder> <movement>         writes one into character.toml as a clip, fitted to its joints, to be changed
                                            like any other. --arm, --size and --speed: --help says more

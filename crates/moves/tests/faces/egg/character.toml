@@ -1,0 +1,49 @@
+[character]
+kind = "mascot"
+origin = [350, 700]
+shadow = [120, 12]
+ink = "#0E1730"
+
+[bones]
+root = ["", [350, 700]]
+body = ["root", [350, 660]]
+head = ["body", [350, 470]]
+
+[parts]
+knob = { bone = "head" }
+body = { bones = ["body", "head"], tip = [350, 180], blend = 120 }
+cheeks = { bone = "head" }
+
+[face]
+bone = "head"
+after = "body"
+eye_travel = [8, 7]
+mouth_open = "mouth"
+mouth_closed = "smile"
+
+[eyes]
+left = { eye = "eye", at = [290, 440], iris = "iris", iris_at = [290, 440], iris_pivot = [290, 440], pupil = "pupil", glint = "glint", lid = "lid", lid_low = "lid_low", lid_at = [290, 396], drop = 50, brow = "brow_l", brow_at = [290, 379], depth = [6, 4], brow_depth = [6, 4], turn = 0, tilt = 0.1 }
+right = { eye = "eye_r", at = [410, 440], iris = "iris", iris_at = [410, 440], iris_pivot = [290, 440], pupil = "pupil", glint = "glint", lid = "lid", lid_low = "lid_low", lid_at = [290, 396], drop = 50, brow = "brow_r", brow_at = [410, 379], depth = [6, 4], brow_depth = [6, 4], turn = 0, tilt = -0.1 }
+
+[face_parts]
+smile = { at = [350, 530], depth = [6, 4] }
+mouth = { at = [350, 530], depth = [6, 4] }
+
+[clip.angry]
+length = 2.0
+"root.scale" = [[0.0, [1, 1]], [0.3, [1.17, 0.86]], [0.6, [0.9, 1.12]], [1.0, [1.1, 0.92]], [1.5, [1, 1]], [2.0, [1, 1]]]
+head = [[0.0, 0], [0.4, -12], [0.8, 12], [1.2, -12], [1.6, 8], [2.0, 0]]
+
+[clip.nod]
+length = 1.0
+head = [[0.0, 0], [0.3, 14], [0.6, -6], [1.0, 0]]
+
+[clip.happy]
+length = 1.2
+"root.pos" = [[0.0, [0, 0]], [0.3, [0, -60]], [0.6, [0, 0]], [0.9, [0, -40]], [1.2, [0, 0]]]
+brow = [[0.0, 0], [0.3, 1], [0.9, 1], [1.2, 0]]
+
+[clip.sleepy]
+length = 3.0
+lid = [[0.0, 0], [1.0, 0.7], [2.2, 0.9], [3.0, 0]]
+head = [[0.0, 0], [1.5, 9], [3.0, 0]]
