@@ -9,7 +9,7 @@ use toml::{Table, Value};
 
 use super::fits::{self, Files};
 use super::request::{free_name, joined};
-use super::{Document, FILES};
+use super::{Clash, Document, FILES};
 use crate::colours;
 use crate::text::{NAMED, Outline};
 
@@ -884,6 +884,12 @@ impl Document {
             (Some(_), Some(sides)) if !sides.saved => sides.mine.clone(),
             _ => here[i].clone(),
         });
+        // While a question about one file stands, the other one in the window is further on, and only what was asked about
+        // goes with it.
+        let whole = [0, 1].map(|i| match asked(i) {
+            Some(sides) if !sides.saved => sides.mine.clone(),
+            _ => window[i].clone(),
+        });
         // What is there as the person has saved it is not what the agent has: that may still count on something else.
         let theirs = [0, 1].map(|i| match watched {
             Some(w) if disk[i] == w.mine[i] => w.knows[i].clone(),
@@ -931,7 +937,7 @@ impl Document {
             }
             fits::apart(own, &theirs, [a, b])
         };
-        let found = split(&window, &ways).or_else(|| {
+        let found = split(&whole, &ways).or_else(|| {
             // What is not saved yet may hide it, and the files get only what is saved.
             let saved = &watched.filter(|w| w.mine != window)?.mine;
             let [_, other] = split(saved, &both(saved)?)?;
@@ -990,6 +996,41 @@ impl Document {
         let aside = self.to_put_aside();
         self.aside.write(aside);
         asks
+    }
+
+    /// The agent has ended, the person was not asked to the end, and a file has changed once more. What stood in question
+    /// is not right any more, so the window goes on with that of the person, not saved, and it meets what has come.
+    pub(super) fn goes_on_with_mine(&mut self, disk: &Files) {
+        let asked = self.clash.as_ref().is_some_and(Clash::is_about_saved);
+        if !asked || self.watched.is_some() || self.on_disk() == disk.each_ref() {
+            return;
+        }
+        let mut new = [self.text.clone(), self.drawing.clone()];
+        for (new, sides) in new.iter_mut().zip(self.clash.take().unwrap().files) {
+            if let Some(sides) = sides {
+                *new = sides.mine;
+            }
+        }
+        self.turn_into(new);
+    }
+
+    /// A question about files that did not go together is about both, so it is asked as a whole or not at all. Gives for
+    /// each file whether that of the agent still has to come in, now that it is in no question.
+    pub(super) fn no_more_unfit(&mut self, disk: &Files, asks: [bool; 2]) -> [bool; 2] {
+        [0, 1].map(|i| {
+            let sides = self.clash.as_ref().and_then(|c| c.files[i].as_ref());
+            if asks[i] || !sides.is_some_and(|s| s.unfit && s.saved) {
+                return false;
+            }
+            let Some(watched) = &self.watched else {
+                return false;
+            };
+            let due = disk[i] != watched.mine[i];
+            if !due {
+                self.asks_no_more(i);
+            }
+            due
+        })
     }
 
     /// The window keeps what the person has, and the disk has the other one.

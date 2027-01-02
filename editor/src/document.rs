@@ -641,6 +641,8 @@ impl Document {
             self.take_text(text);
         }
         if self.revision != before {
+            // What was joined with them is not on the stage yet.
+            self.compile();
             let more = self.notice.take().map(|n| format!(". {n}"));
             let more = more.unwrap_or_default();
             self.notice = Some(format!("These changes were not saved last time{more}"));
@@ -737,12 +739,17 @@ impl Document {
             self.first_drawing.clone_from(&drawing);
         }
         let before = [self.text.clone(), self.drawing.clone()];
+        let now = [text.clone(), drawing.clone()];
         let asks = match first {
             true => [false; 2],
-            false => self.asks_if_unfit(&[text.clone(), drawing.clone()]),
+            false => {
+                self.goes_on_with_mine(&now);
+                self.asks_if_unfit(&now)
+            }
         };
+        let due = self.no_more_unfit(&now, asks);
         // An agent may have written a file without what the person has saved meanwhile.
-        let drawing = match asks[1] || drawing == self.saved_drawing {
+        let drawing = match asks[1] || drawing == self.saved_drawing && !due[1] {
             true => None,
             false => self.with_saved(1, drawing),
         };
@@ -757,7 +764,7 @@ impl Document {
         if let Some(drawing) = drawing {
             self.take_drawing(drawing, first);
         }
-        let text = match asks[0] || text == self.saved {
+        let text = match asks[0] || text == self.saved && !due[0] {
             true => None,
             false => self.with_saved(0, text),
         };

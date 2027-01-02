@@ -458,6 +458,8 @@ base = [[0, 0], [0.5, 5], [1, 0]]
                 "b = { on = \"tip\" }\nc = { on = \"spare\" }\n",
             )],
             vec![("b = { on = \"tip\" }", "b = { on = \"spare\" }")],
+            vec![("b = { on = \"tip\" }", "c = { on = \"tip\" }")],
+            vec![("<path id=\"b\" d=\"M1 22h9v9z\" fill=\"red\"/>", "")],
             vec![("[45, 20]", "[45, 25]")],
             vec![("[0.5, 5]", "[0.5, 8]")],
             vec![("M1 1h9", "M4 1h9")],
@@ -492,7 +494,7 @@ base = [[0, 0], [0.5, 5], [1, 0]]
                 }
                 files
             };
-            let (mine, theirs) = (side(), side());
+            let (mine, theirs, third) = (side(), side(), side());
             if !faults(&mine).is_empty() || !faults(&theirs).is_empty() {
                 continue;
             }
@@ -500,11 +502,34 @@ base = [[0, 0], [0.5, 5], [1, 0]]
             let (way, answer) = (WAYS[next(WAYS.len())], next(2) == 0);
             let place = Place::new("random");
             let mut document = meet(&place, way, &mine, &theirs);
+            // The person goes on without saving, and one or both files come once more before there is an answer.
+            let here = [document.text.clone(), document.drawing.clone()];
+            let more = all[next(all.len())].as_slice();
+            let fits = |(from, _): &(&str, &str)| here.iter().any(|f| f.contains(from));
+            if document.clash.is_none() && next(3) == 0 && more.iter().all(fits) {
+                let more = but(&here, more);
+                if faults(&more).is_empty() {
+                    becomes(&mut document, &more);
+                }
+            }
+            if next(4) == 0 {
+                document.watch_ends();
+            }
+            let mut again = place.disk();
+            let which = next(4);
+            for i in (0..2).filter(|i| which & (1 << i) != 0) {
+                again[i].clone_from(&third[i]);
+            }
+            if which != 0 && faults(&again).is_empty() {
+                place.write(&again);
+                document.look_now();
+            }
             let says = || {
                 format!(
-                    "{way:?}, mine {answer}\n{}\n{}",
+                    "{way:?}, mine {answer}\n{}\n{}\nthen {which}\n{}",
                     mine.concat(),
-                    theirs.concat()
+                    theirs.concat(),
+                    again.concat()
                 )
             };
             if document.clash.is_some() {
@@ -527,6 +552,63 @@ base = [[0, 0], [0.5, 5], [1, 0]]
             );
         }
         assert!(asked > tries / 20, "{asked} of {tries}");
+    }
+
+    /// The agent writes once more before there is an answer, and what it has now goes with what the person has saved.
+    #[test]
+    fn a_question_about_both_files_goes_as_a_whole() {
+        let [b, c] = [
+            "<path id=\"b\" d=\"M1 22h9v9z\" fill=\"red\"/>",
+            "<path id=\"c\" d=\"M41 22h9v9z\" fill=\"red\"/>",
+        ];
+        let mine = but(&start(), &[("b = { on", "c = { on")]);
+        for text_too in [false, true] {
+            for answer in [None, Some(true), Some(false)] {
+                let place = Place::new("whole");
+                let mut document = place.open();
+                document.watch();
+                becomes(&mut document, &mine);
+                document.save();
+                let write = |i: usize, files: Files| {
+                    std::fs::write(place.0.join(FILES[i]), &files[i]).unwrap();
+                };
+                if text_too {
+                    write(0, start());
+                }
+                write(1, but(&start(), &[(c, "")]));
+                document.look_now();
+                assert!(document.clash.as_ref().is_some_and(|c| c.is_unfit()));
+                write(1, but(&start(), &[(b, "")]));
+                document.look_now();
+                if let Some(answer) = answer {
+                    document.settle_clash(answer);
+                }
+                document.save();
+                assert!(document.clash.is_none(), "{text_too}");
+                let now = place.disk();
+                assert!(faults(&now).is_empty(), "{text_too} {answer:?}");
+                assert_eq!(said(&now[0]), said(&mine[0]), "{text_too} {answer:?}");
+            }
+        }
+    }
+
+    /// What was not saved in one file comes back beside another one that somebody has changed since, and both are shown.
+    #[test]
+    fn the_next_start_shows_what_has_come_since() {
+        let moved = but(&start(), &[("[45, 20]", "[45, 25]")]);
+        let drawn = but(&start(), &[("M1 1h9", "M4 1h9")]);
+        let both = but(&moved, &[("M1 1h9", "M4 1h9")]);
+        for (mine, theirs) in [(&drawn, &moved), (&moved, &drawn)] {
+            let place = Place::new("start");
+            let mut document = meet(&place, Way::AtTheNextStart, mine, theirs);
+            assert_eq!([&document.text, &document.drawing], both.each_ref());
+            let end = Instant::now() + Duration::from_secs(10);
+            while document.busy() && Instant::now() < end {
+                document.refresh(&Context::default());
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(document.character.as_ref().unwrap().texts, both);
+        }
     }
 
     /// In the largest character that is here, with much else changed on both sides. Nobody waits long for the question, and
