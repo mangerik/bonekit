@@ -1,0 +1,31 @@
+name: Smoke test facesweb
+on:
+  push:
+    branches: [smoke-alpha25]
+    paths: [.github/workflows/smoke-facesweb.yml]
+# To read a draft. Nothing here writes.
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  # Angry, laugh, sneeze and dizzy of every example out of the packed program: the packed addon in Godot against the packed player in Chrome.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: trial }
+      - uses: actions/checkout@v7
+        with: { ref: release-alpha-25, path: code }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: |
+          gh release download smoke-alpha25 -R "$GITHUB_REPOSITORY" -D in -p bonekit-linux-x64.tar.gz -p bonekit-web-player.zip -p bonekit-godot-addon.zip; (cd in; sha256sum *)
+          curl -fsSL --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip; echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip" | sha256sum -c; unzip -q godot.zip; export GODOT=$PWD/Godot_v4.7.2-stable_linux.x86_64 T=$PWD; mkdir prog web addon; tar -xzf in/bonekit-linux-x64.tar.gz -C prog; unzip -q in/bonekit-web-player.zip -d web; unzip -q in/bonekit-godot-addon.zip -d addon; b=$(find $T/prog -name bonekit -type f); $b --version
+          cd code; git log -1 --format='%H %s'; .github/packages.sh xvfb libgl1-mesa-dri >/dev/null 2>&1; mkdir -p target/player; cp $(find ../web -name bonekit.js) $(find ../web -name bonekit.wasm) target/player/; rm -rf godot/addons/bonekit; cp -R "$(find ../addon -type d -path '*addons/bonekit' | head -1)" godot/addons/
+          xvfb-run -a $T/trial/smoke/faces_web.sh $b
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: pictures-web, path: code/out-faces, retention-days: 2 }
+# try new facesweb 1
