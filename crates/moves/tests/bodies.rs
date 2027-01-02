@@ -448,7 +448,7 @@ fn what_is_drawn_already_is_used_again() {
         }
         assert_eq!(drawings[0], drawings[1]);
         assert_eq!(drawings[4], drawings[5]);
-        for art in ["mouth_frown", "mouth_laugh", "star_a", "spray"] {
+        for art in ["mouth_frown", "mouth_laugh", "dizzy_star_a", "sneeze_spray"] {
             let count = subject.drawing.matches(&format!("id=\"{art}\"")).count();
             assert!(count <= 1, "{name}: {art} {count}");
         }
@@ -518,4 +518,124 @@ fn sections_that_cannot_be_written_into_are_named() {
         why.err().unwrap(),
         "needs [parts] as one section, a line for each name"
     );
+}
+
+/// Both files of a movement that is given to the face from the side, after these changes of its data and its drawing.
+fn on_side(id: &str, data: &[[&str; 2]], drawing: &[[&str; 2]]) -> [String; 2] {
+    let mut subject = Subject::of("crates/moves/tests/faces/side");
+    for [was, is] in data {
+        assert!(subject.data.contains(was));
+        subject.data = subject.data.replace(was, is);
+    }
+    for [was, is] in drawing {
+        assert!(subject.drawing.contains(was));
+        subject.drawing = subject.drawing.replace(was, is);
+    }
+    let (_, c) = subject.compiled(&subject.data);
+    let way = named(id).unwrap();
+    let (texts, _) = add(subject.texts(), &subject.body(&c), way, Choice::default()).unwrap();
+    subject.compiled_with(&texts[0], &texts[1]);
+    texts
+}
+
+/// A garden hose, and a gradient with the name of a mouth.
+#[test]
+fn what_belongs_to_somebody_else_is_not_used() {
+    let data = [[
+        "[parts]\n",
+        "hose = [\"body\", [40, 460]]\nspray = [\"hose\", [40, 460]]\n\n[parts]\nspray = { bone = \"spray\" }\n",
+    ]];
+    let drawing = [[
+        "</svg>",
+        "<path id=\"spray\" d=\"M0 400H40V420H0Z\" fill=\"#00F\"/>\n<defs><linearGradient id=\"mouth_laugh\"><stop offset=\"0\" stop-color=\"#F00\"/></linearGradient></defs></svg>",
+    ]];
+    let mut all = data.to_vec();
+    let rest = "mouth = { bone = \"head\" }\n\n[rest]\n\"spray.show\" = 0\n";
+    all.push(["mouth = { bone = \"head\" }\n", rest]);
+    let [data, drawing] = on_side("sneeze", &all, &drawing);
+    assert!(data.contains("\"sneeze_spray.show\" = [["), "{data}");
+    assert!(!data.contains("\"spray.show\" = [["), "{data}");
+    assert!(drawing.contains("id=\"mouth_laugh_2\""), "{drawing}");
+}
+
+/// The colours fade out over the same width at the edge of every shape, which is much for a drawing of an icon.
+#[test]
+fn a_small_drawing_gets_a_small_mouth() {
+    let wide = |drawing: &str| {
+        let scene = bonekit_core::Scene::read(drawing, None).unwrap();
+        let of = |id: &str| {
+            let one = scene
+                .elements
+                .iter()
+                .position(|e| e.id.as_deref() == Some(id));
+            let all = scene.whole(one.unwrap());
+            let all = all
+                .flat_map(|i| &scene.elements[i].mesh.anchors)
+                .map(|p| p[0]);
+            let (a, b) = all.fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(x), b.max(x)));
+            b - a
+        };
+        of("mouth_laugh") / of("head")
+    };
+    let large = wide(&on_side("laugh", &[], &[])[1]);
+    let data = [
+        ["190, 470", "9.5, 23.5"],
+        ["190, 460", "9.5, 23"],
+        ["195, 325", "9.75, 16.25"],
+        ["shadow = [90, 10]", "shadow = [4.5, 0.5]"],
+    ];
+    let drawing = [
+        [
+            "viewBox=\"0 0 400 500\">",
+            "viewBox=\"0 0 20 25\"><g transform=\"scale(0.05)\">",
+        ],
+        ["</svg>", "</g></svg>"],
+    ];
+    let small = wide(&on_side("laugh", &data, &drawing)[1]);
+    assert!((small / large - 1.0).abs() < 0.1, "{small} {large}");
+}
+
+/// [face] has the mouth, and the eyes are a part like any other.
+#[test]
+fn a_face_without_eyes_of_its_own_has_those_that_are_drawn() {
+    let mouth = "mouth = { bone = \"head\" }\n";
+    let face = "\n[face]\nbone = \"head\"\nafter = \"eye\"\nmouth_closed = \"mouth\"\n\n[face_parts]\nmouth = { at = [281, 284] }\n";
+    for id in FACES {
+        let [data, _] = on_side(id, &[[mouth, face]], &[]);
+        assert!(!data.contains("nan") && !data.contains("inf"), "{data}");
+        assert_eq!(
+            data.contains("\"eye.show\" = [["),
+            id != "angry",
+            "{id}: {data}"
+        );
+    }
+}
+
+/// It opens and closes. Without it the nose would hang in the air.
+#[test]
+fn a_muzzle_with_its_mouth_on_it_stays() {
+    let line = "<path id=\"mouth\" d=\"M262 282Q280 292 300 276\" fill=\"none\"";
+    let muzzle = "<path id=\"mouth\" d=\"M200 270L320 260L310 300L210 300Z\" fill=\"#FFFFFF\"";
+    let [data, _] = on_side("angry", &[], &[[line, muzzle]]);
+    assert!(
+        !data.contains("mouth_frown") && !data.contains("\"mouth.show\""),
+        "{data}"
+    );
+}
+
+/// The snout of a pig is its nose, and it has a mouth besides.
+#[test]
+fn a_snout_is_no_beak_where_a_mouth_is() {
+    let mut subject = Subject::of("characters/_mascot");
+    let was = "\n[face_parts]\n";
+    assert!(subject.data.contains(was));
+    subject.data = subject
+        .data
+        .replace(was, &format!("{was}snout = {{ at = [0, 0] }}\n"));
+    let snout = "<path id=\"snout\" d=\"M0 0H9V9Z\" fill=\"#F7A\"/></svg>";
+    subject.drawing = subject.drawing.replace("</svg>", snout);
+    let (_, c) = subject.compiled(&subject.data);
+    let angry = named("angry").unwrap();
+    let (texts, _) = add(subject.texts(), &subject.body(&c), angry, Choice::default()).unwrap();
+    assert!(texts[1].contains("id=\"mouth_frown\""));
 }

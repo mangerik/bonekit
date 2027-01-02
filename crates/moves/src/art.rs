@@ -65,7 +65,8 @@ impl Piece {
         })
     }
 
-    /// What it is called in both files, unless something else is called so.
+    /// What it is called in both files, unless something else is called so. What flies has a name that nobody else gives
+    /// to a garden hose or a star of their own.
     fn name(self) -> &'static str {
         match self {
             Piece::Frown => "mouth_frown",
@@ -76,10 +77,10 @@ impl Piece {
             Piece::Pinch => "eyes_pinch",
             Piece::Spiral => "eyes_spiral",
             Piece::Brows => "brows_angry",
-            Piece::Spray => "spray",
-            Piece::Star(0) => "star_a",
-            Piece::Star(1) => "star_b",
-            Piece::Star(_) => "star_c",
+            Piece::Spray => "sneeze_spray",
+            Piece::Star(0) => "dizzy_star_a",
+            Piece::Star(1) => "dizzy_star_b",
+            Piece::Star(_) => "dizzy_star_c",
         }
     }
 

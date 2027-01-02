@@ -131,7 +131,14 @@ pub fn write(folder: &Path, ask: &Ask) -> Result<String, String> {
     }
     let (new, clip) = bonekit_moves::add([&data, &drawing], &body, movement, choice)
         .map_err(|why| format!("{name} does not fit: it {why}. Nothing was written"))?;
-    bonekit_core::compile_text(&c.file.head.name, &new[0], &new[1]).map_err(wrong)?;
+    bonekit_core::compile_text(&c.file.head.name, &new[0], &new[1]).map_err(|problems| {
+        let first = problems.first().map(ToString::to_string);
+        format!(
+            "{name} went wrong on this character, which is a mistake of Bonekit and not of the character. \
+             Nothing was written: {}",
+            first.unwrap_or_default()
+        )
+    })?;
     // Whoever saves in this moment, such as the editor, keeps what is new.
     if read(&files[0])? != data || read(&files[1])? != drawing {
         let why =

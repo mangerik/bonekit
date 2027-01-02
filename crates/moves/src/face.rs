@@ -15,7 +15,9 @@ const MOUTHS: [&str; 11] = [
     "mouth", "mouths", "smile", "grin", "lip", "lips", "teeth", "tongue", "mulut", "senyum",
     "bibir",
 ];
-const BEAKS: [&str; 5] = ["beak", "bill", "jaw", "paruh", "snout"];
+const BEAKS: [&str; 4] = ["beak", "bill", "jaw", "paruh"];
+/// The nose of a pig, or the whole mouth of a crocodile that has no other.
+const SNOUT: [&str; 1] = ["snout"];
 const EARS: [&str; 5] = ["ear", "ears", "telinga", "antenna", "tuft"];
 const PUPILS: [&str; 3] = ["pupil", "pupils", "iris"];
 /// An eye is shut if no more than this much of it is left open. Some are drawn with a narrow rim below the lid.
@@ -103,6 +105,7 @@ struct Shape {
 
 /// The two files of a character, as far as its looks go.
 pub struct Looks {
+    drawing: String,
     scene: Scene,
     data: Table,
     shapes: Vec<Shape>,
@@ -130,7 +133,8 @@ fn names(value: Option<&Value>) -> Vec<String> {
 
 fn covers(e: &Element, at: Point) -> bool {
     let corner = |i: u32| {
-        let [x, y] = e.mesh.points[i as usize];
+        // Without the soft rim, which is wide against a small drawing.
+        let [x, y] = e.mesh.anchors[i as usize];
         Vec2::new(x, y) - at.to_vec2()
     };
     e.mesh.triangles.iter().any(|t| {
@@ -171,6 +175,7 @@ impl Looks {
         let scene = Scene::read(drawing, None).ok()?;
         let data: Table = toml::from_str(data).ok()?;
         let mut out = Looks {
+            drawing: drawing.into(),
             scene,
             data,
             shapes: vec![],
@@ -190,9 +195,10 @@ impl Looks {
         by_id.or_else(|| self.scene.elements.iter().position(|e| e.name == art))
     }
 
-    /// Whether the drawing has something of this name.
+    /// Whether the drawing has something of this name, also a gradient or a clip, which are no shapes.
     pub fn has(&self, name: &str) -> bool {
-        self.find(name).is_some()
+        let quoted = ['"', '\''].map(|q| format!("{q}{name}{q}"));
+        quoted.iter().any(|q| self.drawing.contains(q)) || self.find(name).is_some()
     }
 
     /// Whether the data has a part of this name.
@@ -350,7 +356,7 @@ impl Looks {
         let mut all: Vec<Rect> = vec![];
         for e in parts.iter().flat_map(|p| self.of(&self.art(p))) {
             // One path may be both eyes.
-            let points = &e.mesh.points;
+            let points = &e.mesh.anchors;
             let mut of: Vec<usize> = (0..points.len()).collect();
             fn end(of: &[usize], mut i: usize) -> usize {
                 while of[i] != i {
@@ -358,7 +364,7 @@ impl Looks {
                 }
                 i
             }
-            // The rim has points of its own in the same places.
+            // The soft rim has points of its own in the same places.
             let mut there = std::collections::HashMap::new();
             for (i, p) in points.iter().enumerate() {
                 let key = p.map(|x| (x * 1000.0).round() as i64);
@@ -432,6 +438,24 @@ impl Looks {
             pupils.extend(art(eye, "iris"));
             whites.push(white);
         }
+        // Eyes that are only drawn, beside a mouth that opens and closes.
+        let named = |words: &[&str]| -> Vec<String> {
+            let all = ["parts", "face_parts"];
+            let all = all.iter().flat_map(|s| self.section(s)).map(|p| p.0);
+            let all = all.filter(|n| is_one(n, words) && !self.is_hidden(n));
+            all.cloned().collect()
+        };
+        let mut drawn = vec![];
+        if eyes.is_empty() {
+            drawn = named(&EYES);
+            drawn.retain(|n| !is_one(n, &BROWS));
+            out.eyes = self.dots(&drawn);
+            if out.eyes.is_empty() {
+                return None;
+            }
+            out.browlike = named(&BROWS);
+            whites = drawn.iter().map(|p| self.art(p)).collect();
+        }
         // Flat drawings have no lids worth a laugh, and where the lids are as dark as their line nobody sees it.
         let flat = self.data.get("character").and_then(|c| word(c, "kind")) == Some("mascot");
         let has_line = eyes.iter().all(|e| {
@@ -440,7 +464,7 @@ impl Looks {
             let most = |how: fn(f64, f64) -> f64, from| inks.iter().copied().fold(from, how);
             most(f64::max, 0.0) - most(f64::min, 1.0) > 0.2
         });
-        out.shuts = shut.iter().all(|s| *s) && has_line && !flat;
+        out.shuts = !eyes.is_empty() && shut.iter().all(|s| *s) && has_line && !flat;
         out.gazes = {
             let most = |all: &[String], how: fn(f64, f64) -> f64, from| {
                 let inks = self.inks(all).into_iter().map(light);
@@ -448,7 +472,8 @@ impl Looks {
             };
             most(&whites, f64::max, 0.0) - most(&pupils, f64::min, 1.0) > 0.2
         };
-        out.eyelike = self.section("eyes").map(|e| e.0.clone()).collect();
+        let own = self.section("eyes").map(|e| e.0.clone());
+        out.eyelike = own.chain(drawn).collect();
 
         let closed = word(face, "mouth_closed");
         out.opens = word(face, "mouth_open").is_some();
@@ -465,9 +490,11 @@ impl Looks {
         let beak = [closed, open]
             .into_iter()
             .flatten()
-            .any(|m| is_one(m, &BEAKS));
+            .any(|m| is_one(m, &BEAKS) || is_one(m, &SNOUT));
         let mut parts = self.section("face_parts");
-        out.beak = beak || parts.any(|p| is_one(p.0, &BEAKS) && !is_one(p.0, &MOUTHS));
+        let is_beak =
+            |name: &str| is_one(name, &BEAKS) || out.mouths.is_empty() && is_one(name, &SNOUT);
+        out.beak = beak || parts.any(|p| is_beak(p.0) && !is_one(p.0, &MOUTHS));
         let own = match (closed, open) {
             (Some(one), _) => vec![one.to_string()],
             (None, _) if !out.mouths.is_empty() => vec![out.mouths[0].clone()],
@@ -498,7 +525,7 @@ impl Looks {
                 .into_iter()
                 .any(|c| (light(c) - ground).abs() > 0.12)
         });
-        out.frowns = seen && out.brows.iter().all(|b| b.tilt.abs() > 0.01);
+        out.frowns = !eyes.is_empty() && seen && out.brows.iter().all(|b| b.tilt.abs() > 0.01);
         Some(out)
     }
 
@@ -593,7 +620,7 @@ impl Looks {
         out.behind = last.map(|n| n.to_string());
         let beak = self
             .section("parts")
-            .any(|p| is_one(p.0, &BEAKS) && !self.is_hidden(p.0));
+            .any(|p| (is_one(p.0, &BEAKS) || is_one(p.0, &SNOUT)) && !self.is_hidden(p.0));
         out.beak = beak && mouths.is_empty();
         let arts = |all: &[String]| -> Vec<String> { all.iter().map(|p| self.art(p)).collect() };
         self.measure(&mut out, &arts(&mouths), &arts(&eyes));
@@ -641,6 +668,9 @@ impl Looks {
         let there = around(shapes.iter().flat_map(|e| anchors(e)));
         let usual = Point::new((left + right) / 2.0, low + 0.24 * span);
         out.mouth = there.map_or(usual, |r| r.center());
+        // A whole muzzle with its mouth on it can only open and close, as a beak does.
+        let filled = shapes.iter().any(|e| !e.fill.is_none());
+        out.beak |= filled && there.is_some_and(|r| r.width() > 1.25 * span);
         let wide = there.map_or(0.45 * span, |r| r.width());
         out.wide = wide.clamp(0.34 * span, 0.62 * span);
         let stroke = shapes.iter().filter(|e| !e.stroke.is_none());
@@ -661,7 +691,11 @@ impl Looks {
         let ground = ground.and_then(|e| colour(&e.fill)).map_or(1.0, light);
         let seen = |c: &[u8; 3]| (light(*c) - ground).abs() > 0.18;
         let eyes = darkest(self.inks(eyes));
-        let ink = darkest(self.inks(mouth)).filter(seen).or(eyes.filter(seen));
+        // A mouth that is only dark is seen where it is, whatever lies there: some skins are cut out by a clip.
+        let own = self.inks(mouth);
+        let is_dark = !own.is_empty() && own.iter().all(|c| light(*c) < 0.35);
+        let ink = darkest(own).filter(|c| is_dark || seen(c));
+        let ink = ink.or(eyes.filter(seen));
         let ink = ink.unwrap_or(if ground < 0.4 {
             [255; 3]
         } else {
