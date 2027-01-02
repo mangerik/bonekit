@@ -41,7 +41,7 @@ ear_l = -22
 click = "sent"
 ```
 
-The click plays `[clip.sent]`: down 6, up 46 in 0.24 s, land, settle, 1 s in all. `[follow]` lets the pupils look at the pointer: `"pupils.pos" = { most = [3.5, 2.5], delay = 0.05 }`.
+The click plays the clip `sent`: down 6, up 46 in 0.24 s, land, settle, 1 s in all. `[follow]` lets the pupils look at the pointer: `"pupils.pos" = { most = [3.5, 2.5], delay = 0.05 }`.
 
 ## Look
 

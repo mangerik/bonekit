@@ -585,7 +585,7 @@ A person has made a drawing, in `drawing.svg`, and asks in their own words that 
 | a figure or a thing that stands in its place and has something to say | `"mascot"` | `[idle]`, and two to four clips such as `[clip.wave]`, `[clip.hop]` |
 | a switch, a loader, an icon, a button of a page | `"ui"` | what it answers with, in `[on]` and `[clip.name]` |
 
-Then read `bonekit guide data` and `bonekit guide movement`, or `bonekit guide ui`, for how it is written. Do not call `bonekit new`: write `character.toml` yourself.
+`bonekit guide cut` has a whole `character.toml` of both kinds to begin with; for a thing of a page read `bonekit guide ui`. Look into `bonekit guide data` and `bonekit guide movement`, which are long, only for a name that is missing there. Do not call `bonekit new`: write `character.toml` yourself.
 
 **Keep the drawing.** Every shape, curve and colour stays, with its id, in its order. Change `drawing.svg` only with small edits, never by writing the file anew, and only for this:
 
@@ -792,7 +792,7 @@ Every letter becomes a shape of its own, so a page, a game and every drawing pro
 
 ### With an AI agent
 
-Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, the style of the examples, and twelve topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture` and `alive`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, and of the finished things for a page below them, so that it sees the finish that is expected.
+Tell the agent to run `bonekit guide` first and to follow it. It gets the way of working, nine recipes, one for each kind of wish, and twelve topics to look up: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture` and `alive`, which are parts of this guide, and `example`, the two files of Jalak. `bonekit look examples -o examples.png` writes a picture of five finished characters, and of the finished things for a page below them, so that it sees the finish that is expected.
 
 `bonekit new` puts an `AGENTS.md` into the new folder. Most agents read a file of that name by themselves, and its few lines send them to the guide. In the folder of a mascot they also say that it is one. The build does not look at it; delete it if you like.
 

@@ -585,7 +585,7 @@ Seseorang sudah membuat gambar, di `drawing.svg`, dan meminta dengan kata-katany
 | sosok atau benda yang berdiri di tempatnya dan menyampaikan sesuatu | `"mascot"` | `[idle]`, dan dua sampai empat klip seperti `[clip.wave]`, `[clip.hop]` |
 | sakelar, penanda muat, ikon, atau tombol halaman web | `"ui"` | jawabannya, di `[on]` dan `[clip.nama]` |
 
-Lalu baca `bonekit guide data` dan `bonekit guide movement`, atau `bonekit guide ui`, untuk cara menulisnya. Jangan memanggil `bonekit new`: tulis sendiri `character.toml`.
+`bonekit guide cut` memuat `character.toml` utuh dari kedua jenis sebagai awal; untuk benda halaman web baca `bonekit guide ui`. Buka `bonekit guide data` dan `bonekit guide movement`, yang panjang, hanya untuk nama yang tidak ada di sana. Jangan memanggil `bonekit new`: tulis sendiri `character.toml`.
 
 **Pertahankan gambarnya.** Setiap bentuk, lengkungan, dan warna tetap, dengan id-nya dan urutannya. Ubah `drawing.svg` hanya dengan suntingan kecil, jangan pernah menulis ulang seluruh file, dan hanya untuk ini:
 
@@ -802,7 +802,7 @@ Setiap huruf menjadi satu bentuk sendiri, jadi halaman, game, dan setiap program
 
 ### Dengan agent AI
 
-Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, gaya gambar karakter contoh, dan dua belas topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture`, dan `alive`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, dan benda jadi untuk halaman web di bawahnya, supaya ia melihat hasil yang diharapkan.
+Minta agent menjalankan `bonekit guide` lebih dulu dan mengikutinya. Ia mendapat cara kerja, sembilan resep, satu untuk tiap jenis permintaan, dan dua belas topik untuk dicari: `drawing`, `data`, `movement`, `game`, `mascot`, `button`, `take`, `ui`, `follow`, `picture`, dan `alive`, yaitu bagian dari panduan ini dalam bahasa Inggris, serta `example`, kedua file milik Jalak. `bonekit look examples -o examples.png` menulis gambar lima karakter jadi, dan benda jadi untuk halaman web di bawahnya, supaya ia melihat hasil yang diharapkan.
 
 `bonekit new` menaruh `AGENTS.md` di folder baru. Kebanyakan agent membaca file bernama itu dengan sendirinya, dan beberapa barisnya mengarahkan mereka ke panduan. Di folder maskot tertulis juga bahwa ia maskot. Build tidak membacanya; hapus saja bila tidak perlu.
 

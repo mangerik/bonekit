@@ -8,13 +8,39 @@ Five lines, and only then draw:
 2. **The one sign** seen from afar, in black: a scarf longer than he is, a lid as a hat. Large. One is enough, two at most.
 3. **Five colours**: two warm, one cool, one light, one dark. The sign gets the colour that occurs nowhere else.
 4. **The idea**: how do name, trade or thing become the body? A coffee pot: handle = arm, lid = hat, steam = mood.
-5. **How it moves**: one sentence.
+5. **How it moves**.
 
-More shapes do not make it better. Our clearest ones have 70 to 150 shapes and 30 to 55 colours; a flat mascot 35 and 13. Stop when the face is good and the silhouette is clear.
+Our clearest ones have 70 to 150 shapes and 30 to 55 colours; a flat mascot 35 and 13. Stop when face and silhouette are clear.
 
 ## 2. Keep the rig, change the drawing
 
-`bonekit new hero` stands, walks, strikes and has every joint. **Keep its names, its joints and the order of its parts**, and redraw part after part around the same joints: body, head, face, arm, leg, then the sign. Arm and leg are drawn once and used twice, the far one darker. So all movements work from the first minute. For a mascot `bonekit new pip --mascot`, for four legs `bonekit guide data`.
+`bonekit new hero` stands, walks, runs, jumps and strikes, and has every joint. **Keep its names, its joints and the order of its parts**, and redraw part after part around the same joints. So all movements work from the first minute. Arm and leg are drawn once and used twice, the far one darker. For a mascot `bonekit new pip --mascot`.
+
+**Draw at once, in four edits, each of which builds.** An answer has a limit, and your thoughts count in it. Whoever thinks the whole fox out and writes it in one answer is cut off in the middle, and **nothing** is saved. So no coordinates in your thoughts, at most 50 lines of drawing in one answer, and the next picture corrects it:
+
+1. body and head, with the sign in its rough shape: replace these two groups and nothing else. Look, small.
+2. the face: eyes, lids, brows, `smile`, `mouth`, with their lines in `[face]`, `[eyes]`, `[face_parts]`. Look, large.
+3. arm, leg, tail, ears. `walk,attack` on one sheet.
+4. one clip only it would do, and a correction of the worst that you saw.
+
+A face, for a head at [226, 430] whose eyes are at [188, 264] and [282, 266]. Every name here is an id in the drawing; the far eye uses the iris and lid of the near one:
+
+```toml
+[face]
+bone = "head"
+after = "head"
+eye_travel = [8, 7]
+mouth_open = "mouth"
+mouth_closed = "smile"
+
+[eyes]
+near = { eye = "eye_near", at = [188, 264], iris = "iris", iris_at = [190, 266], iris_pivot = [188, 266], pupil = "pupil", glint = "glint", lid = "lid", lid_low = "lid_low", lid_at = [188, 232], drop = 68, brow = "brow_near", brow_at = [186, 216], depth = [5, 3], brow_depth = [5, 4], tilt = 0.2 }
+far = { eye = "eye_far", at = [282, 266], iris = "iris", iris_at = [283, 268], iris_pivot = [188, 266], pupil = "pupil", glint = "glint", lid = "lid", lid_low = "lid_low", lid_at = [188, 232], drop = 68, width = 0.84, brow = "brow_far", brow_at = [284, 216], depth = [7, 3], brow_depth = [7, 4], tilt = -0.2 }
+
+[face_parts]
+smile = { at = [252, 380], depth = [6, 4] }
+mouth = { at = [256, 392], depth = [6, 4] }
+```
 
 ## 3. Draw
 
@@ -37,17 +63,37 @@ More shapes do not make it better. Our clearest ones have 70 to 150 shapes and 3
 </g>
 ```
 
-- **The face gets half of your time.** Dark line above the eye, iris, pupil, two lights, a shaped brow. The lid has **exactly the colour around the eye**, and covers it whole: `drop` is the height of the eye and 10 more. Smile, open mouth, and for a fighter clenched teeth (`bonekit guide face`).
+- **The face gets half of your time.** Dark line above the eye, iris, pupil, two lights, a shaped brow. The lid has **exactly the colour around the eye**, and covers it whole: `drop` is the height of the eye and 10 more. Smile, open mouth, and for a fighter clenched teeth.
+- The same face as drawing. Iris, pupil, glint and lids are drawn once, over the near eye. The lid waits **above** the eye and slides down by `drop`:
+
+```svg
+<g id="eye_near"><ellipse cx="188" cy="264" rx="34" ry="36" fill="#3A1B2E"/><ellipse cx="188" cy="266" rx="29" ry="31" fill="#FFFDF2"/></g>
+<g id="eye_far"><ellipse cx="282" cy="266" rx="28" ry="34" fill="#3A1B2E"/><ellipse cx="282" cy="268" rx="23" ry="29" fill="#FFFDF2"/></g>
+<g id="iris"><ellipse cx="188" cy="266" rx="18" ry="22" fill="#2F6B4A"/></g>
+<g id="pupil"><ellipse cx="188" cy="266" rx="8" ry="12" fill="#1E0E18"/></g>
+<g id="glint"><circle cx="182" cy="257" r="6" fill="#FFFFFF"/><circle cx="195" cy="276" r="3" fill="#FFFFFF"/></g>
+<g id="lid"><path d="M146 150H230V232H146Z" fill="#7FCB55"/><path d="M146 226H230V234H146Z" fill="#3A1B2E"/></g>
+<g id="lid_low"><path d="M146 302H230V380H146Z" fill="#7FCB55"/></g>
+```
+
 - What hangs is drawn hanging or straight, and becomes `[chains]`. In `[rest]` it gets its bend, such as `tail = [14, 16, 18]`, or it sticks out like a board.
 - A flat mascot: no outline, no gradient, two tones for each colour. Good for a shop or a page.
 
 ## 4. Look, in this order
 
-1. Small, 200 high: who is it? What is the sign? If you have to think, make it larger.
+1. Small, 200 high: who is it? The sign?
 2. The face large, 900. Ears that look like horns? Lids like glasses?
 3. Shut eyes: the moment of a blink in `idle`.
 4. `walk,run,attack,hurt` on one sheet: does something cover the face, or come off?
 
 ## 5. Its own movements
 
-Not all. `[idle]`: one habit (an ear twitches at 1.3 s, a lid rattles). `[walk]`: one number. `[attack]` or a wave: its way. One clip only this one would do.
+The ready ones move already. `[idle]`: one habit. `[attack]`: its way. And one clip only this one would do, which needs no other recipe:
+
+```toml
+[clip.howl]
+length = 1.6
+head = [[0, 0], [0.25, 8, 0.5], [0.5, -24, -1.8], [1.2, -20], [1.6, 0]]
+chest = [[0, 0], [0.45, -7, -1.8], [1.2, -6], [1.6, 0]]
+mouth = [[0, 0], [0.4, 0], [0.55, 1], [1.2, 1], [1.35, 0]]
+```

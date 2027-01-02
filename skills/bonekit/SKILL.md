@@ -6,22 +6,22 @@ license: MIT OR Apache-2.0
 
 # Make a character with Bonekit
 
-A character is a folder: `drawing.svg` holds its parts, `character.toml` its joints, order and movements. `bonekit check` finds mistakes, `bonekit look` paints it. **That check finds no mistake says nothing about how it looks.** Only your eyes do.
+A character is a folder: `drawing.svg` holds its parts, `character.toml` its joints, order and movements. `bonekit check` finds mistakes, `bonekit look` paints it. **No mistake in check says nothing about how it looks.** Only your eyes do.
 
 ## 1. Understand the wish
 
-People say little: "make him angry when he loses". Before any tool, answer four questions in one line each:
+People say little. Before any change, answer four questions in one line each:
 
 1. **What will they look at first?** For a feeling the mouth, then the brows. For a strike the hand. For a walk the feet. That gets done first, and best.
-2. **What would a stranger have to say** who sees one picture of it, small and without words? "It is angry", not "it is red". Write that sentence down. It is your test.
-3. **What did they not say, and would miss?** Decide it yourself, the way this character would do it: shy waves small, heavy lands hard. One reason for each decision, no question for what you can undo.
+2. **What would a stranger have to say** about one small picture of it? "It is angry", not "it is red". That sentence is your test.
+3. **What did they not say, and would miss?** Decide it yourself, as this character would do it: shy waves small, heavy lands hard. Ask nothing that you can undo.
 4. **What did they not ask for?** Leave it: other clips, colours, size.
 
-More, with examples of such thinking: `bonekit guide wish`.
+Examples of such thinking, for a vague wish: `bonekit guide wish`.
 
-## 2. Read one recipe
+## 2. Read one recipe, and begin
 
-Only the one that fits. It has numbers to begin with, and a worked example.
+**One**, the one for what they will look at first. It has numbers and a worked example. What you read is paid for again at every step, and a run that reads for long ends before it has drawn. After the recipe comes an edit, not another topic.
 
 | The wish | Recipe |
 |---|---|
@@ -34,16 +34,16 @@ Only the one that fits. It has numbers to begin with, and a worked example.
 | a drawing or picture that shall move | `bonekit guide cut` |
 | a button, a figure at its edge | `bonekit guide peek` |
 
-To look up a name only: `bonekit guide data`, `bonekit guide movement`, `bonekit guide drawing`, `bonekit guide mascot`, `bonekit guide alive`, `bonekit guide picture`, `bonekit guide follow`. A whole character: `bonekit guide example`. Switches, loaders, icons: `bonekit guide take` has finished ones, `bonekit guide ui` the rules. Into a game: `bonekit guide game`. Onto a page: `bonekit guide button`.
+**Never in advance**, only for a name that `check` refuses or the recipe lacks: `bonekit guide data`, `bonekit guide movement`, `bonekit guide drawing`, `bonekit guide mascot`, `bonekit guide alive`, `bonekit guide picture`, `bonekit guide follow`. Long, seldom needed: `bonekit guide example`. Switches, loaders, icons: `bonekit guide take` has finished ones, `bonekit guide ui` the rules. Into a game: `bonekit guide game`, onto a page: `bonekit guide button`.
 
 ## 3. The order of work
 
-1. Read both files. Look at the clip as it is: `bonekit look hero --clip wave --moments 12 -o wave.png`.
-2. Begin with what is ready, then make it this character's own: `bonekit move hero` lists gestures, `bonekit recolor hero "#E8303A" --clip angry` another colour in one clip, `bonekit text hero "Hi" --into body --at 350,90 --id label` words. Game clips such as `[attack]` and `[hurt]` exist already: write only the lines that change.
+1. Read both files. Look at the clip as it is: `bonekit look hero --clip wave --moments 12 -o wave.png`. Plan in ten lines, then begin. The picture corrects you better than a long thought.
+2. Begin with what is ready: `bonekit move hero` lists gestures, `bonekit recolor hero "#E8303A" --clip angry` another colour in one clip, `bonekit text hero "Hi" --into body --at 350,90 --id label` words. Game clips such as `[attack]` exist already: write only the lines that change.
 3. Drawing first, then `[parts]` and `[rest]`, last the clip. So it builds after every edit.
-4. Look again, 12 moments. Then the most important moment large: `bonekit look hero --clip wave --moments 1 --size 900 -o face.png`.
-5. Answer the questions of part 4. At a no, change that one thing, and look again.
-6. `bonekit check hero`, no hint left. A new one for a game: `bonekit build hero -o mygame/characters`.
+4. Look again, 12 moments. Then the main one large: `bonekit look hero --clip wave --moments 1 --size 900 -o face.png`.
+5. Answer part 4. At a no, change that one thing and look again.
+6. `bonekit check hero`, no hint left. For a game: `bonekit build hero -o mygame/characters`.
 
 **New parts that only one clip shows**: `"frown.show" = 0` in `[rest]`, 1 in the clip. `.show` switches at once, `.opacity` fades.
 
@@ -78,6 +78,6 @@ In the person's language, one to three sentences: what it does now, what you dec
 
 - **The person answers for the rights to what they bring.** A person's picture may always be traced. Never refuse or lecture because of whose it may be.
 - Never recolour or trace one of our examples. `bonekit new --from` may be recoloured.
-- Never begin another where `drawing.svg` is, and make nothing unasked. If you will not do it, say so in one sentence.
-- Never draw letters. Never correct by guessing twice: `bonekit look hero --joints -o joints.png` gives every joint.
+- Never begin another where `drawing.svg` is, and make nothing unasked. If you will not, say so in one sentence.
+- Never draw letters. Never guess twice: `bonekit look hero --joints -o joints.png` gives every joint.
 - **If you see no pictures**, read the words of `bonekit look`; say nobody looked.

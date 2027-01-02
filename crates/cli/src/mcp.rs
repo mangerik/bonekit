@@ -3,7 +3,7 @@
 //!
 //! It reads and writes in one project folder, asks nobody anything and starts nothing. clippy.toml holds the last two.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io::{BufRead, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -31,10 +31,11 @@ const INSTRUCTIONS: &str = "\
 Bonekit makes vector characters that move, for games and as mascots, from two text files in a folder: drawing.svg and \
 character.toml. You write both with your own file tools; these check them and show the result.
 
-Call `guide` first, without a topic, and follow it. It says how to understand a wish and which one recipe to read for it, \
-such as face, walk or strike. Then `new`, with `mascot` for one that plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each change until it finds \
-no mistakes or hints, and `look` after each change that can be seen. `move` writes a ready wave; `recolor` makes one clip red. Write words with `text`, never draw letters. Look at every movement at the end. `build` writes the file for the game or the web page.
-A page plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
+Call `guide` first, without a topic, and follow it: it says which one recipe to read for a wish. Then `new`, with \
+`mascot` for one that plays clips, `from` for a finished web component, or `ui` to draw one yourself, `check` after each \
+change until it finds no mistakes or hints, and `look` after each change that can be seen. `move` writes a ready wave; \
+`recolor` makes one clip red. Write words with `text`, never draw letters. `build` writes the file for the game or the web \
+page, which plays it with `bonekit.js` and `bonekit.wasm`: `guide` with the topic button says where they are.
 
 If drawing.svg and character.toml lie in the project folder itself, that is the one to work on: do not call `new`, name \
 the folder \".\", and make no other character anywhere. Only drawing.svg there is \
@@ -88,6 +89,7 @@ pub fn serve(folder: Option<&str>, films: Option<&str>) -> Result<ExitCode, Stri
         films,
         older: false,
         new: RefCell::new(begun.then(|| ".".into()).into_iter().collect()),
+        told: Cell::new(false),
     };
     let (mut input, mut line) = (std::io::stdin().lock(), vec![]);
     loop {
@@ -143,6 +145,8 @@ struct Server {
     /// The characters that began while it runs. Only they are held to what a finished one has: whoever changes an older
     /// one keeps it as it is.
     new: RefCell<Vec<PathBuf>>,
+    /// The way of working was given.
+    told: Cell<bool>,
 }
 
 struct Fault {
@@ -350,7 +354,12 @@ impl Server {
             topic: Option<String>,
         }
         let ask: Ask = read(given)?;
-        let text = guide::guide(ask.topic.as_deref()).ok_or(guide::NO_SUCH_TOPIC)?;
+        let mut text = guide::guide(ask.topic.as_deref()).ok_or(guide::NO_SUCH_TOPIC)?;
+        // An agent that goes to its topic at once has not read how to look at its own picture.
+        if !self.told.replace(true) && ask.topic.is_some() {
+            let way = guide::guide(None).unwrap_or_default();
+            text = format!("{way}\n---\n\n{text}");
+        }
         Ok(said(&text, false))
     }
 

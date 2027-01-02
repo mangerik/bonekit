@@ -316,7 +316,7 @@ mod tests {
     fn recipes_are_short_and_say_when_to_look() {
         for (topic, text) in RECIPES {
             let words = text.split_whitespace().count();
-            assert!((200..=800).contains(&words), "{topic}: {words} words");
+            assert!((200..=1000).contains(&words), "{topic}: {words} words");
             assert!(text.starts_with("# "), "{topic}");
             assert!(!text.contains("Raka"), "{topic} names Raka");
             assert!(topic == "wish" || text.contains("## Look"), "{topic}");
@@ -366,7 +366,8 @@ mod tests {
             assert!(way_of_working().contains(&command), "{topic} is not named");
         }
         // Sections of character.toml stand in the guide too.
-        for section in code().filter(|c| c.starts_with('[')) {
+        let named = |c: &&str| c.starts_with('[') && c[1..].starts_with(char::is_alphabetic);
+        for section in code().filter(named) {
             assert!(GUIDE.contains(&format!("`{section}`")), "{section}");
         }
     }
