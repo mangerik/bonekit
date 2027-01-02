@@ -30,7 +30,7 @@ mouth = 0
 
 If the mouth is part of a drawn head, make it a part of its own first.
 
-`bonekit move hero angry` (`laugh`, `sneeze`, `dizzy`, `sad`, `surprised`) writes a whole clip to begin with, and the first four draw these mouths and the eyes in the line of the face. Then change what is there.
+`bonekit move pip angry` (`laugh`, `sneeze`, `dizzy`, `sad`, `surprised`) writes a whole clip to begin with, and the first four draw these mouths and the eyes in the line of the face. Then change what is there.
 
 ## 2. Brows, lids, gaze
 
