@@ -450,9 +450,13 @@ fn a_character_is_made_with_the_tools_alone() {
             "200",
             "--joints",
             "--left",
+            "-o",
+            "walk.png",
         ];
         assert!(ok);
-        assert_eq!(text, bonekit(&project, &words));
+        // The command also says where the picture is.
+        let printed = bonekit(&project, &words);
+        assert_eq!(text, printed.split("painted ").next().unwrap());
         let picture = &result["content"][1];
         assert_eq!(
             (&picture["type"], &picture["mimeType"]),

@@ -440,6 +440,9 @@ fn looked(order: &Order, built: &Character) -> Result<look::Seen, String> {
     if hints.is_empty() {
         seen.words += "check finds no mistakes and no hints\n";
     }
+    if let Some(asked) = look::asked(order) {
+        seen.words += &format!("{asked}\n");
+    }
     Ok(seen)
 }
 

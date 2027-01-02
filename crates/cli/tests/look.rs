@@ -133,6 +133,31 @@ fn several_clips_stand_on_one_sheet_that_is_not_shrunk() {
 }
 
 #[test]
+fn a_clip_has_its_face_large_and_questions_beside_the_picture() {
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("face.png");
+    let place = out.to_str().unwrap();
+    for (options, wanted, face) in [
+        ("_mascot --clip cheer", [1280, 960], true),
+        ("_mascot --clip cheer --moments 1", [320, 320], false),
+        // A thing without a face.
+        ("_loader --clip done --moments 4", [1280, 320], false),
+    ] {
+        let folder = format!("characters/{options}");
+        let words: Vec<&str> = folder.split(' ').chain(["-o", place]).collect();
+        let (code, text, errors) = look(&words);
+        assert_eq!(code, Some(0), "{options}: {errors}");
+        assert_eq!(size(&out), wanted, "{options}");
+        assert_eq!(text.contains("has the face, large"), face, "{options}");
+        assert!(text.contains("answer from the picture"), "{text}");
+    }
+    // Nothing to answer where nothing was painted, or where no clip was asked for.
+    let (_, text, _) = look(&["characters/_mascot", "--clip", "cheer"]);
+    assert!(!text.contains("the picture"), "{text}");
+    let (_, text, _) = look(&["characters/_mascot", "-o", place]);
+    assert!(!text.contains("answer from"), "{text}");
+}
+
+#[test]
 fn the_words_end_with_what_check_says() {
     let (_, text, _) = look(&["characters/_template", "--clip", "idle"]);
     let check = Command::new(env!("CARGO_BIN_EXE_bonekit"))

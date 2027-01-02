@@ -732,9 +732,9 @@ bonekit look hero --clip walk --moments 1 --size 900 --joints -o walk.png  # lar
 | `--joints` | A pin with its name on every joint, and a ruler in the units of `drawing.svg` |
 | `--left` | The character faces left |
 
-Every moment has its clip and its second above it, and all moments of a clip have the same scale. The thin line is the ground. A sheet of several clips stays within 1,600 px on each side, because most agents see a larger one shrunk; `bonekit look` refuses what does not fit and says what would.
+Every moment has its clip and its second above it, and all moments of a clip have the same scale. Below the moments of a single clip stands a row with the face large, if the character has a face that is small among them. The thin line is the ground. A sheet of several clips stays within 1,600 px on each side, because most agents see a larger one shrunk; `bonekit look` refuses what does not fit and says what would.
 
-It also says in words what the picture shows: whether the character stands on the ground or reaches below it, which feet are lifted and how far, which parts are hidden, how much is seen of what fades, and which effects show. With `--joints` it adds the place of every joint in the units of `drawing.svg`, which helps to place a slash or a hit area. Without `-o` it says only the words. The [hints](#mistakes-and-hints) of `bonekit check` stand at the end. `bonekit look --help` lists everything.
+It also says in words what the picture shows: whether the character stands on the ground or reaches below it, which feet are lifted and how far, which parts are hidden, how much is seen of what fades, and which effects show. With `--joints` it adds the place of every joint in the units of `drawing.svg`, which helps to place a slash or a hit area. Without `-o` it says only the words. The [hints](#mistakes-and-hints) of `bonekit check` stand at the end. With a picture of clips a few questions come last, for an agent to answer from what it sees before it goes on. `bonekit look --help` lists everything.
 
 ### Looking at a film
 
