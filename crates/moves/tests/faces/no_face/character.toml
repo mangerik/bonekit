@@ -1,0 +1,12 @@
+[character]
+kind = "mascot"
+origin = [150, 290]
+shadow = [80, 8]
+
+[bones]
+root = ["", [150, 290]]
+body = ["root", [150, 280]]
+
+[parts]
+clapper = { bone = "body" }
+bell = { bone = "body" }

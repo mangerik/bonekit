@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <style>
+    .skin { fill: #635BFF }
+    .dark { fill: #4A40D8 }
+  </style>
+  <!-- behind everything -->
+  <path id="tail" class="skin" d="M258 336C214 320 190 300 192 264C194 240 212 226 200 204C188 184 150 200 146 250C142 300 170 330 200 344C224 356 256 356 272 346Z"/>
+  <path id="leg-2" class="dark" d="M330 330h24v56h18a10 10 0 0 1 0 20h-42z"/>
+  <path id="leg" class="skin" d="M284 330h24v56h18a10 10 0 0 1 0 20h-42z"/>
+  <ellipse id="ear" class="dark" cx="322" cy="120" rx="38" ry="82" transform="rotate(-8 322 120)"/>
+  <ellipse id="body" class="skin" cx="314" cy="260" rx="98" ry="112"/>
+  <path id="belly" fill="#A9A2FF" d="M330 372C332 300 360 282 408 290C404 330 380 366 330 372Z"/>
+  <g id="eyes">
+    <circle id="eye" cx="312" cy="218" r="22" fill="#FFFFFF"/>
+    <circle cx="364" cy="218" r="20" fill="#FFFFFF"/>
+  </g>
+  <g id="pupils">
+    <circle cx="318" cy="219" r="11" fill="#17181B"/>
+    <circle cx="370" cy="219" r="10" fill="#17181B"/>
+  </g>
+  <path id="joy" d="M292 224Q312 196 332 224M346 224Q364 198 382 224" fill="none" stroke="#17181B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="tear" d="M392 210C400 222 404 228 404 235A10 10 0 0 1 384 235C384 228 388 222 392 210Z" fill="#9FD8FF"/>
+  <g id="laugh">
+    <path d="M298 250Q342 262 388 248C392 288 372 312 344 312C316 312 298 288 298 250Z" fill="#17181B"/>
+    <path d="M314 296Q342 274 372 292C364 306 356 312 344 312C332 312 322 307 314 296Z" fill="#FF7A8C"/>
+  </g>
+</svg>

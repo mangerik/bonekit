@@ -515,6 +515,7 @@ dependencies = [
 name = "bonekit-moves"
 version = "0.1.0-alpha.24"
 dependencies = [
+ "bonekit-core",
  "bonekit-play",
  "kurbo",
  "libm",

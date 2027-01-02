@@ -1668,15 +1668,17 @@ bonekit move pip wave --arm left --size small --speed calm
 | | |
 |---|---|
 | Say | `wave`, `nod`, `shake_head`, `point` |
-| Feel | `cheer`, `think`, `sad`, `sleep`, `surprised` |
+| Feel | `cheer`, `think`, `sad`, `sleep`, `surprised`, `angry`, `laugh`, `sneeze`, `dizzy` |
 | Move | `pop_in`, `wobble`, `wrong` |
 
-Each is written once for everybody and fitted to yours: to the joints, the length of the arms, the pose in which it stands and the size of the head, so that no hand lies on the face. One without arms waves with a wing, a front paw, its head or all of itself. A movement that the body cannot make is not offered: *think* needs an empty hand that comes to the chin, and *sleep* eyes that can shut. For a component there are `wave`, `pop_in`, `wobble` and `wrong`.
+Each is written once for everybody and fitted to yours: to the joints, the length of the arms, the pose in which it stands and the size of the head, so that no hand lies on the face. One without arms waves with a wing, a front paw, its head or all of itself. A movement that the body cannot make is not offered: *think* needs an empty hand that comes to the chin, *sleep* eyes that can shut, and *angry*, *laugh*, *sneeze* and *dizzy* a face. For a component there are `wave`, `pop_in`, `wobble` and `wrong`.
 
 - **Arms are found by the names of their bones**: `arm`, `hand`, `wing`, `paw` or `flipper`, as in `arm_l` or `left_wing`. Other names are not guessed. Then only movements of the whole body are offered.
 - **Nothing is overwritten.** If there is a `[clip.wave]`, the new one is `[clip.wave_2]`.
 - **It is a beginning.** What is written is a clip like any other. Look at it, `bonekit look pip --clip wave --moments 12`, and change its keys until it belongs to this character: somebody shy waves small and late, somebody heavy slowly.
-- **A face that is only drawn stays as it is.** *Sad* lowers the head and the lids and takes the smile away where `[face]` has them. Where eyes and mouth are part of the body, only the pose can say it.
+- **Four of them draw a mouth.** *Angry* gets a frown and clenched teeth, *laugh* an open mouth, *sneeze* a round one and a spray, *dizzy* stars that go round above the head, and each the eyes that go with it. They are drawn into `drawing.svg` in the line and the size of the face that is there, at the place of its mouth, and are seen in these clips only. Their parts are called `mouth_frown`, `eyes_joy`, `star_a` and so on. Draw them in your own way if you like: the next movement takes what is there.
+- **They need to know where the face is.** `[face]` and `[eyes]` say it. So do names of parts where the face is only drawn: `eyes`, or `eye_l` and `eye_r`, and `mouth` or `smile`. If there is no mouth, a bone called `mouth` says where one belongs. A beak opens and is not drawn over.
+- **Everything else leaves a drawn face as it is.** *Sad* lowers the head and the lids and takes the smile away where `[face]` has them. Where eyes and mouth are part of the body, only the pose can say it.
 
 ### Another colour in one clip
 

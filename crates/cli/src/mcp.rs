@@ -754,7 +754,7 @@ fn tools() -> Value {
         ),
         tool(
             "move",
-            "Ready-made movements, such as a wave, a nod, a cheer, sad or a wobble. Without movement: which ones this character can make, and why it cannot make the others. With movement: writes it into character.toml as a clip, fitted to the joints and the pose of the character, and says its name. Begin with one of these where it comes near to what is wanted, look at it, and then change its keys until it belongs to this character. Never overwrites a clip.",
+            "Ready-made movements, such as a wave, a nod, a cheer, sad, angry, a laugh, a sneeze, dizzy or a wobble. Without movement: which ones this character can make, and why it cannot make the others. With movement: writes it into character.toml as a clip, fitted to the joints and the pose of the character, and says its name. Angry, laugh, sneeze and dizzy also draw the mouth and eyes that they need into drawing.svg. Begin with one of these where it comes near to what is wanted, look at it, and then change its keys until it belongs to this character. Never overwrites a clip.",
             json!({
                 "folder": folder,
                 "movement": { "type": "string", "enum": moves, "description": "Which one is written. Without it nothing is written" },

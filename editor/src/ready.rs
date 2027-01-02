@@ -48,10 +48,13 @@ const LEGS: [(&str, &[&str]); 6] = [
     ("Fall and get up", &["defeated", "get_up"]),
 ];
 
+/// These draw a face as well. The wall has no place yet to show one that is only drawn, so they wait for that.
+const LATER: [&str; 4] = ["angry", "laugh", "sneeze", "dizzy"];
+
 /// What a press on a card does.
 enum Does {
-    /// character.toml with the movement in it, and the name of the new clip.
-    Adds(String, String),
+    /// The two files with the movement in them, and the name of the new clip.
+    Adds([String; 2], String),
     /// It is there already, under this name.
     Has(String),
     /// Nothing yet: it needs an arm.
@@ -80,8 +83,6 @@ struct Plays {
 /// What is worked out beside the window: the character with every movement that it can make.
 struct Found {
     c: Character,
-    /// The drawing that goes with the texts of the cards.
-    drawing: String,
     cards: Vec<Card>,
     /// Why some do not fit, for those that no arm would help.
     not: Vec<(String, String)>,
@@ -161,29 +162,31 @@ fn find(name: &str, [data, drawing]: [String; 2]) -> Result<Found, String> {
         true => arms::stand(&drawing, &[])?,
         false => [data, drawing],
     };
-    let build = |data: &str| {
-        let built = bonekit_core::compile_text(name, data, &texts[1]);
+    let build = |[data, drawing]: &[String; 2]| {
+        let built = bonekit_core::compile_text(name, data, drawing);
         let built = built.map_err(|p| p.first().map(ToString::to_string).unwrap_or_default())?;
         Character::read(&built.bytes)
     };
-    let c = build(&texts[0])?;
-    let body = Body::of(&c);
+    let c = build(&texts)?;
+    let both = [&texts[0][..], &texts[1]];
+    let body = Body::of(&c, both);
     let bare = body.arms.is_empty() && body.paws.is_empty() && !body.ui;
-    let mut all = texts[0].clone();
+    let mut all = texts.clone();
     let (mut cards, mut not) = (vec![], vec![]);
     let card = |name: &str, group: &str, does, clips: Vec<String>| {
         (name.to_string(), group.to_string(), does, clips)
     };
-    for m in bonekit_moves::all() {
-        let done = bonekit_moves::add(&texts[0], &body, m, Choice::default());
+    let now = |m: &&Movement| !LATER.contains(&&m.id[..]);
+    for m in bonekit_moves::all().iter().filter(now) {
+        let done = bonekit_moves::add(both, &body, m, Choice::default());
         match (done, body.fits(m)) {
-            (Ok((text, clip)), _) => {
-                let on_all = bonekit_moves::add(&all, &body, m, Choice::default())?;
+            (Ok((new, clip)), _) => {
+                let on_all = bonekit_moves::add([&all[0], &all[1]], &body, m, Choice::default())?;
                 all = on_all.0;
                 cards.push(card(
                     &m.name,
                     &m.group,
-                    Does::Adds(text, clip),
+                    Does::Adds(new, clip),
                     vec![on_all.1],
                 ));
             }
@@ -227,10 +230,8 @@ fn find(name: &str, [data, drawing]: [String; 2]) -> Result<Found, String> {
             });
         }
     });
-    let [_, drawing] = texts;
     Ok(Found {
         c,
-        drawing,
         cards,
         not,
         legs,
@@ -730,9 +731,7 @@ impl Ready {
                         waits = Some(card.name.clone());
                     } else if clicked && !off {
                         pressed = Some(match &card.does {
-                            Does::Adds(text, clip) => {
-                                Pressed::Added([text.clone(), found.drawing.clone()], clip.clone())
-                            }
+                            Does::Adds(texts, clip) => Pressed::Added(texts.clone(), clip.clone()),
                             Does::Has(clip) => Pressed::Plays(clip.clone()),
                             Does::Needs => Pressed::Leaves,
                         });
@@ -1133,8 +1132,9 @@ impl Ready {
     ) -> bool {
         let key = (shown.version, clip.to_string());
         if self.chosen.as_ref().is_none_or(|c| c.0 != key) {
-            let body = Body::of(&shown.finished.character);
-            let found = bonekit_moves::chosen(&shown.finished.texts[0], &body, clip);
+            let [data, drawing] = &shown.finished.texts;
+            let body = Body::of(&shown.finished.character, [data, drawing]);
+            let found = bonekit_moves::chosen(data, &body, clip);
             let found = found.map(|(movement, choice)| {
                 let lines = |arm| {
                     let made = body.clip(movement, Choice { arm, ..choice });
@@ -1212,7 +1212,8 @@ impl Ready {
         );
         // Only when what is seen is what is written, or a press on an older picture would undo a newer change.
         if new != now.choice && document.text == shown.finished.texts[0] {
-            let body = Body::of(&shown.finished.character);
+            let [data, drawing] = &shown.finished.texts;
+            let body = Body::of(&shown.finished.character, [data, drawing]);
             if let Ok(text) = bonekit_moves::again(&document.text, &body, now.movement, clip, new) {
                 document.edit(text);
             }

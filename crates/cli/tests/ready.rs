@@ -76,3 +76,24 @@ fn a_component_hears_what_is_not_for_it() {
     assert!(run(&["move", bell, "wobble"]).0);
     let _ = own::remove(&folder);
 }
+
+#[test]
+fn a_laugh_is_drawn_once_and_said_so() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("move-laugh");
+    let _ = own::remove(&folder);
+    let pip = folder.to_str().unwrap();
+    assert!(run(&["new", pip, "--mascot"]).0);
+    let drawing = || fs::read_to_string(folder.join("drawing.svg")).unwrap();
+    let before = drawing();
+    let (ok, said) = run(&["move", pip, "laugh"]);
+    assert!(ok && said.contains("drawn into drawing.svg"), "{said}");
+    let once = drawing();
+    assert!(once.contains("id=\"mouth_laugh\"") && once.len() > before.len());
+    let (ok, said) = run(&["move", pip, "laugh", "--speed", "quick"]);
+    assert!(ok && said.contains("wrote [clip.laugh_2]"), "{said}");
+    assert!(!said.contains("drawn into drawing.svg"), "{said}");
+    assert_eq!(drawing(), once);
+    let (ok, said) = run(&["check", pip]);
+    assert!(ok, "{said}");
+    let _ = own::remove(&folder);
+}

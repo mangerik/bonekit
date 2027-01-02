@@ -1,6 +1,6 @@
 //! `bonekit move`: writes a ready-made movement into character.toml, fitted to the character of the folder.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use bonekit_moves::{Body, Choice, Side, Size, Speed};
 use bonekit_play::Character;
@@ -16,7 +16,8 @@ bonekit move <folder> <movement> [...]      writes one into character.toml as a 
   --speed calm|normal|quick
 
 The clip has the name of the movement. If there is a clip with this name, the new one gets a number, as in wave_2, and
-the old one stays. From then on it is a clip like any other: look at it, and change its keys as you like.
+the old one stays. Angry, laugh, sneeze and dizzy also draw the mouth and the eyes that they need into drawing.svg,
+as parts that only these clips show. From then on it is a clip like any other: look at it, and change its keys as you like.
 
 Arms are found by the names of their bones: arm, hand, wing, paw or flipper, as in arm_l or left_wing. Other names are
 not guessed, and then only the movements of the whole body are offered.";
@@ -105,7 +106,13 @@ pub fn write(folder: &Path, ask: &Ask) -> Result<String, String> {
     };
     let built = bonekit_core::compile_folder(folder).map_err(wrong)?;
     let c = Character::read(&built.bytes)?;
-    let body = Body::of(&c);
+    let files = ["character.toml", "drawing.svg"].map(|name| folder.join(name));
+    let read = |file: &PathBuf| {
+        let text = std::fs::read_to_string(file);
+        text.map_err(|e| format!("{}: {e}", file.display()))
+    };
+    let [data, drawing] = [read(&files[0])?, read(&files[1])?];
+    let body = Body::of(&c, [&data, &drawing]);
     let choice = ask.choice()?;
     let Some(name) = &ask.movement else {
         return Ok(list(&body));
@@ -122,24 +129,36 @@ pub fn write(folder: &Path, ask: &Ask) -> Result<String, String> {
             "{name} has no left and right with this character. Leave arm out"
         ));
     }
-    let file = folder.join("character.toml");
-    let said = |e: std::io::Error| format!("{}: {e}", file.display());
-    let [data, drawing] = [&file, &folder.join("drawing.svg")].map(std::fs::read_to_string);
-    let (data, drawing) = (data.map_err(said)?, drawing.map_err(said)?);
-    let (new, clip) = bonekit_moves::add(&data, &body, movement, choice)
+    let (new, clip) = bonekit_moves::add([&data, &drawing], &body, movement, choice)
         .map_err(|why| format!("{name} does not fit: it {why}. Nothing was written"))?;
-    bonekit_core::compile_text(&c.file.head.name, &new, &drawing).map_err(wrong)?;
+    bonekit_core::compile_text(&c.file.head.name, &new[0], &new[1]).map_err(wrong)?;
     // Whoever saves in this moment, such as the editor, keeps what is new.
-    if std::fs::read_to_string(&file).map_err(said)? != data {
-        let file = file.display();
-        return Err(format!(
-            "{file} was changed just now. Nothing was written, so ask once more"
-        ));
+    if read(&files[0])? != data || read(&files[1])? != drawing {
+        let why =
+            "a file of the character was changed just now. Nothing was written, so ask once more";
+        return Err(why.into());
     }
-    bonekit_core::replace_file(&file, new.as_bytes()).map_err(said)?;
+    let put = |n: usize, text: &str| {
+        bonekit_core::replace_file(&files[n], text.as_bytes())
+            .map_err(|e| format!("{}: {e}", files[n].display()))
+    };
+    // First the drawing: what nothing names yet is no mistake, so the files build at every moment.
+    if new[1] != drawing {
+        put(1, &new[1])?;
+    }
+    if let Err(why) = put(0, &new[0]) {
+        put(1, &drawing)?;
+        return Err(format!("{why}. Nothing was written"));
+    }
+    let drew = match new[1] == drawing {
+        true => "",
+        false => {
+            " What its face needs for it is drawn into drawing.svg, as parts that nothing else shows."
+        }
+    };
     Ok(format!(
-        "wrote [clip.{clip}] into {}. Look at it moment by moment: bonekit look {} --clip {clip}",
-        file.display(),
+        "wrote [clip.{clip}] into {}.{drew} Look at it moment by moment: bonekit look {} --clip {clip}",
+        files[0].display(),
         folder.display()
     ))
 }

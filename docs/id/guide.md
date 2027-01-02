@@ -1672,15 +1672,17 @@ bonekit move pip wave --arm left --size small --speed calm
 | | |
 |---|---|
 | Berkata | `wave` melambai, `nod` mengangguk, `shake_head` menggeleng, `point` menunjuk |
-| Merasa | `cheer` bersorak, `think` berpikir, `sad` sedih, `sleep` tidur, `surprised` kaget |
+| Merasa | `cheer` bersorak, `think` berpikir, `sad` sedih, `sleep` tidur, `surprised` kaget, `angry` marah, `laugh` tertawa, `sneeze` bersin, `dizzy` pusing |
 | Bergerak | `pop_in` muncul, `wobble` bergoyang, `wrong` bergetar karena salah |
 
-Setiap gerakan ditulis satu kali untuk semua, lalu dipaskan ke karakter Anda: ke sendinya, panjang lengannya, pose berdirinya, dan ukuran kepalanya, sehingga tidak ada tangan yang menutupi wajah. Yang tidak punya lengan melambai dengan sayap, kaki depan, kepala, atau seluruh badannya. Gerakan yang tidak bisa dilakukan badannya tidak ditawarkan: *think* butuh tangan kosong yang sampai ke dagu, dan *sleep* butuh mata yang bisa menutup. Untuk komponen ada `wave`, `pop_in`, `wobble`, dan `wrong`.
+Setiap gerakan ditulis satu kali untuk semua, lalu dipaskan ke karakter Anda: ke sendinya, panjang lengannya, pose berdirinya, dan ukuran kepalanya, sehingga tidak ada tangan yang menutupi wajah. Yang tidak punya lengan melambai dengan sayap, kaki depan, kepala, atau seluruh badannya. Gerakan yang tidak bisa dilakukan badannya tidak ditawarkan: *think* butuh tangan kosong yang sampai ke dagu, *sleep* butuh mata yang bisa menutup, dan *angry*, *laugh*, *sneeze*, serta *dizzy* butuh wajah. Untuk komponen ada `wave`, `pop_in`, `wobble`, dan `wrong`.
 
 - **Lengan dikenali dari nama tulangnya**: `lengan`, `tangan`, `sayap`, `arm`, `hand`, `wing`, `paw`, atau `flipper`, seperti `arm_l` atau `tangan_kiri`. Nama lain tidak ditebak. Kalau begitu hanya gerakan seluruh badan yang ditawarkan.
 - **Tidak ada yang ditimpa.** Kalau `[clip.wave]` sudah ada, yang baru menjadi `[clip.wave_2]`.
 - **Ini baru awalnya.** Yang ditulis adalah klip biasa. Lihat hasilnya, `bonekit look pip --clip wave --moments 12`, lalu ubah kuncinya sampai cocok dengan karakter ini: yang pemalu melambai kecil dan terlambat, yang berat melambai pelan.
-- **Wajah yang hanya digambar tetap seperti itu.** *Sad* menurunkan kepala dan kelopak mata serta menghilangkan senyum, kalau `[face]` memilikinya. Kalau mata dan mulut menyatu dengan badan, hanya posenya yang bisa bercerita.
+- **Empat di antaranya menggambar mulut.** *Angry* mendapat mulut cemberut dan gigi terkatup, *laugh* mulut terbuka, *sneeze* mulut bulat dan semburan, *dizzy* bintang yang berputar di atas kepala, dan masing-masing mata yang cocok. Semuanya digambar ke dalam `drawing.svg` dengan garis dan ukuran wajah yang sudah ada, di tempat mulutnya, dan hanya terlihat di klip itu. Bagiannya bernama `mouth_frown`, `eyes_joy`, `star_a`, dan seterusnya. Silakan gambar ulang dengan gaya Anda sendiri: gerakan berikutnya memakai yang sudah ada.
+- **Letak wajahnya harus diketahui.** `[face]` dan `[eyes]` mengatakannya. Kalau wajahnya hanya digambar, nama bagiannya yang mengatakannya: `eyes`, atau `eye_l` dan `eye_r`, serta `mouth` atau `mulut`. Kalau tidak ada mulut, tulang bernama `mouth` menunjukkan tempatnya. Paruh membuka dan tidak digambari.
+- **Gerakan lainnya membiarkan wajah yang digambar.** *Sad* menurunkan kepala dan kelopak mata serta menghilangkan senyum, kalau `[face]` memilikinya. Kalau mata dan mulut menyatu dengan badan, hanya posenya yang bisa bercerita.
 
 ### Warna lain di satu klip
 

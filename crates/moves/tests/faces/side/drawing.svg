@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
+<path id="body" d="M120 470C110 380 130 330 190 325C250 330 270 390 262 470Z" fill="#3E8E6E"/>
+<path id="head" d="M190 90C270 90 300 140 300 190L326 226C330 236 318 242 306 242L304 262C304 300 270 335 215 335C130 335 90 280 90 210C90 140 130 90 190 90Z" fill="#F2C29B"/>
+<circle id="eye" cx="252" cy="190" r="12" fill="#2A2133"/>
+<path id="mouth" d="M262 282Q280 292 300 276" fill="none" stroke="#2A2133" stroke-width="7" stroke-linecap="round"/>
+</svg>
