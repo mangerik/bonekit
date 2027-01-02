@@ -62,7 +62,7 @@
 			"kind": "only with",
 			"en": "The files for Windows, and for Macs with Intel chips, are an alpha. One person has opened the editor on a real computer with Windows 10; nobody has tried them on a real Mac with an Intel chip. Whoever names them says \"alpha\" in the same text, without a promise.",
 			"id": "File untuk Windows, dan untuk Mac dengan chip Intel, masih alpha. Satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10; belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Siapa pun yang menyebutnya menulis \"alpha\" di teks yang sama, tanpa janji.",
-			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.23",
+			"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.24",
 			"find": "\\b(windows|intel)\\b",
 			"unless": "alpha|intel (or|atau) amd"
 		},
@@ -347,13 +347,13 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.23"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.24"
 					}
 				]
 			},
 			"press": {
-				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The newest release is 0.1.0-alpha.23. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. Bonekit is made by mangerik.",
-				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis terbaru: 0.1.0-alpha.23. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Bonekit dibuat oleh mangerik.",
+				"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does. Every new game character can idle, walk, run, brake, jump, attack, block, stun, hurt, fall and get up. Bonekit is free and open source, also for games you sell, and it needs no account. The newest release is 0.1.0-alpha.24. It is out for Macs with Apple silicon and for Linux, together with the addon for Godot. The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet. Bonekit is made by mangerik.",
+				"id": "Bonekit mengubah gambar SVG jadi karakter 2D yang bergerak, untuk Godot 4 dan halaman web. Kamu yang gambar, atau agent AI milikmu. Setiap karakter game baru sudah bisa diam, jalan, lari, mengerem, lompat, menyerang, menangkis, pusing, kena pukul, jatuh, dan bangun. Bonekit gratis dan open source, juga untuk game yang dijual, dan tidak butuh akun. Rilis terbaru: 0.1.0-alpha.24. Yang sudah keluar: untuk Mac dengan chip Apple dan untuk Linux, beserta addon untuk Godot. File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel. Bonekit dibuat oleh mangerik.",
 				"sentences": [
 					{
 						"en": "Bonekit turns an SVG drawing into an animated 2D character for Godot 4 and web pages. You draw it, or your own AI agent does.",
@@ -371,8 +371,8 @@
 						"source": "the email to the waiting list, sent when Bonekit opened"
 					},
 					{
-						"en": "The newest release is 0.1.0-alpha.23.",
-						"id": "Rilis terbaru: 0.1.0-alpha.23.",
+						"en": "The newest release is 0.1.0-alpha.24.",
+						"id": "Rilis terbaru: 0.1.0-alpha.24.",
 						"source": "https://bonekit.com/releases/"
 					},
 					{
@@ -383,7 +383,7 @@
 					{
 						"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 						"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.23"
+						"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.24"
 					},
 					{
 						"en": "Bonekit is made by mangerik.",
@@ -805,8 +805,8 @@
 			"topic": "What is out",
 			"facts": [
 				{
-					"en": "The newest release is 0.1.0-alpha.23.",
-					"id": "Rilis terbaru: 0.1.0-alpha.23.",
+					"en": "The newest release is 0.1.0-alpha.24.",
+					"id": "Rilis terbaru: 0.1.0-alpha.24.",
 					"source": "https://bonekit.com/releases/"
 				},
 				{
@@ -817,7 +817,7 @@
 				{
 					"en": "The files for Windows and for Macs with Intel chips are an alpha: they start on test machines, one person has opened the editor on a real computer with Windows 10, and nobody has tried them on a real Intel Mac yet.",
 					"id": "File untuk Windows dan Mac dengan chip Intel masih alpha: sudah jalan di mesin uji, satu orang sudah membuka editornya di komputer sungguhan dengan Windows 10, dan belum ada yang mencobanya di Mac sungguhan dengan chip Intel.",
-					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.23"
+					"source": "https://github.com/mangerik/bonekit/releases/tag/v0.1.0-alpha.24"
 				}
 			]
 		},
@@ -980,29 +980,29 @@
 		{
 			"system": "macOS, Apple chips",
 			"out": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-macos-arm64.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-macos-arm64.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-editor-macos-arm64.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-macos-arm64.tar.gz"
 		},
 		{
 			"system": "Linux, Intel or AMD",
 			"out": true,
-			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-linux-x64.deb",
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-linux-x64.tar.gz",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-linux-x64.tar.gz"
+			"editor_deb": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-editor-linux-x64.deb",
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-editor-linux-x64.tar.gz",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-linux-x64.tar.gz"
 		},
 		{
 			"system": "macOS, Intel chips",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-macos-intel.dmg",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-macos-intel.tar.gz"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-editor-macos-intel.dmg",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-macos-intel.tar.gz"
 		},
 		{
 			"system": "Windows",
 			"out": true,
 			"alpha": true,
-			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-editor-windows-x64-setup.exe",
-			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.23/bonekit-windows-x64.zip"
+			"editor": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-editor-windows-x64-setup.exe",
+			"program": "https://github.com/mangerik/bonekit/releases/download/v0.1.0-alpha.24/bonekit-windows-x64.zip"
 		}
 	],
 	"brand": {
