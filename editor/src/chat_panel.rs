@@ -1846,6 +1846,20 @@ fn changed(
     } else {
         0.0
     };
+    let look = match document.looks_back() {
+        true => "Now",
+        false => "Before",
+    };
+    let first = ["Keep", "Take back", "Let it finish"];
+    let first = if unfinished { &first[1..] } else { &first[..2] };
+    let first = first.iter().map(|n| look::button_width(&p, n, false) + 6.0);
+    // Where it has no room beside the others it stands below them.
+    let below = c.state == State::Open
+        && !refused
+        && !same
+        && made.is_none()
+        && first.sum::<f32>() + look::button_width(&p, look, true) > inner;
+    let buttons = buttons + if below { look::BUTTON + 6.0 } else { 0.0 };
     let size = vec2(wide, 10.0 + 22.0 + 6.0 + high + life + more + buttons + PAD);
     let (card, response) = ui.allocate_exact_size(size, Sense::hover());
     let title = match c.state {
@@ -2037,14 +2051,14 @@ fn changed(
             if made.is_some() && press(ui, "Ask again", Weight::Quiet) {
                 wish = Some(Wish::Again(i));
             }
-            let name = match document.looks_back() {
-                true => "Now",
-                false => "Before",
+            let size = vec2(look::button_width(&p, look, true), look::BUTTON);
+            let at = match below {
+                true => pos2(card.left() + PAD, y + look::BUTTON + 6.0),
+                false => pos2(card.right() - PAD - size.x, y),
             };
-            let size = vec2(look::button_width(&p, name, true), look::BUTTON);
-            let r = Rect::from_min_size(pos2(card.right() - PAD - size.x, y), size);
+            let r = Rect::from_min_size(at, size);
             // Of what has begun to move, the two pictures are the buttons.
-            if made.is_none() && look::button(ui, r, Some("eye"), name, Weight::Quiet).clicked() {
+            if made.is_none() && look::button(ui, r, Some("eye"), look, Weight::Quiet).clicked() {
                 wish = Some(Wish::Before(i));
             }
         }
