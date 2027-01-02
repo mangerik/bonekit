@@ -243,7 +243,7 @@ fn a_changed_part_stays_or_the_person_is_asked() {
     test.writes([&longer(&text), &drawing]);
     assert_eq!(test.disk()[0], longer(&mine[0]));
     assert_eq!(test.disk(), test.here());
-    assert!(!test.asks() && test.said("Yours is kept: [bones] head") > 0);
+    assert!(!test.asks() && test.said("Yours is kept: the joint head") > 0);
     // Now it has moved the head as well.
     let mine = test.here();
     let at = text.find("\nhead = [").unwrap();
@@ -251,7 +251,7 @@ fn a_changed_part_stays_or_the_person_is_asked() {
     let head = "\nhead = [\"neck\", [400, 200]]";
     let theirs = format!("{}{head}{}", &text[..at], &text[end..]);
     test.writes([&theirs, &drawing]);
-    assert!(test.asks() && test.said("[bones] head") > 0);
+    assert!(test.asks() && test.said("the joint head") > 0);
     assert_eq!(test.here(), mine);
     test.window.picture("watched-asks");
     test.window.press("Keep mine");
@@ -259,7 +259,7 @@ fn a_changed_part_stays_or_the_person_is_asked() {
     assert_eq!([test.here(), test.disk()], [mine.clone(), mine.clone()]);
     // And once more, for the other answer.
     test.writes([&theirs, &drawing]);
-    test.window.press("Take the file");
+    test.window.press("Take the agent's");
     test.window.settle();
     assert_eq!(test.here()[0], theirs);
     assert_eq!(test.disk(), test.here());
@@ -343,7 +343,7 @@ fn what_is_saved_in_a_second_window_stays() {
         let both = longer(&mine);
         assert_eq!(test.disk()[0], both);
         assert_eq!([&test.here()[0], &second.text()], [&both; 2]);
-        assert!(!test.asks() && test.said("Yours is kept: [bones] head") > 0);
+        assert!(!test.asks() && test.said("Yours is kept: the joint head") > 0);
         test.ends();
         test.window.press("Chat");
         test.window.run(3);
@@ -402,7 +402,7 @@ fn both_windows_say_it_when_an_agent_changes_what_was_saved_in_the_second() {
     let theirs = format!("{}{head}{}", &text[..at], &text[end..]);
     test.writes([&theirs, &drawing]);
     both_look(&mut test, &mut second);
-    assert!(test.asks() && test.said("[bones] head") > 0);
+    assert!(test.asks() && test.said("the joint head") > 0);
     assert_eq!([&test.here()[0], &second.text()], [&mine, &theirs]);
     let asks = |w: &Window| w.harness.query_by_label("Bring mine back").is_some();
     assert!(asks(&second));
@@ -415,7 +415,7 @@ fn both_windows_say_it_when_an_agent_changes_what_was_saved_in_the_second() {
     assert!(!test.asks() && !asks(&second));
     assert_eq!([&test.here()[0], &second.text()], [&mine; 2]);
     // The agent does it once more, and this time the first window answers.
-    for (answer, goes_on) in [("Keep mine", &mine), ("Take the file", &theirs)] {
+    for (answer, goes_on) in [("Keep mine", &mine), ("Take the agent's", &theirs)] {
         test.writes([&theirs, &drawing]);
         both_look(&mut test, &mut second);
         assert!(test.asks() && asks(&second), "{answer}");
@@ -426,6 +426,56 @@ fn both_windows_say_it_when_an_agent_changes_what_was_saved_in_the_second() {
         let all = [&test.disk()[0], &test.here()[0], &second.text()];
         assert_eq!(all, [goes_on; 3], "{answer}");
     }
+    drop(second);
+    test.gone();
+}
+
+/// The first window has a change that is not saved yet, and saves after the second one.
+#[test]
+fn both_windows_save_by_hand_and_nothing_is_lost() {
+    let mut test = Test::open("two-by-hand");
+    let mut second = Window::open(Some(test.folder.clone()));
+    test.window.press("Joints");
+    test.window.press("chest");
+    test.window.key(Key::ArrowUp);
+    let head = moves_the_head_in(&mut second);
+    test.window.command(Modifiers::COMMAND, Key::S);
+    test.window.settle();
+    both_look(&mut test, &mut second);
+    let line = |text: &str, joint: &str| {
+        let own = |l: &&str| l.starts_with(&format!("{joint} = ["));
+        text.lines().find(own).unwrap().to_string()
+    };
+    let now = test.disk()[0].clone();
+    assert_eq!(line(&now, "head"), line(&head, "head"));
+    assert_ne!(line(&now, "chest"), line(&head, "chest"));
+    assert_eq!([&test.here()[0], &second.text()], [&now; 2]);
+    drop(second);
+    test.gone();
+}
+
+/// The agent ends soon after its last word, and the person answers later.
+#[test]
+fn an_answer_in_the_second_window_counts_after_the_end_too() {
+    let mut test = Test::open("two-later");
+    let [text, drawing] = test.read.clone();
+    let mut second = Window::open(Some(test.folder.clone()));
+    let mine = moves_the_head_in(&mut second);
+    let at = text.find("\nhead = [").unwrap();
+    let end = at + 1 + text[at + 1..].find('\n').unwrap();
+    let head = "\nhead = [\"neck\", [400, 200]]";
+    let theirs = longer(&format!("{}{head}{}", &text[..at], &text[end..]));
+    test.writes([&theirs, &drawing]);
+    test.ends();
+    both_look(&mut test, &mut second);
+    test.window.picture("watched-first-window");
+    second.press("Bring mine back");
+    second.settle();
+    both_look(&mut test, &mut second);
+    assert!(!test.asks());
+    // Only the joint comes back, and the other work of the agent stays.
+    let all = [&test.disk()[0], &test.here()[0], &second.text()];
+    assert_eq!(all, [&longer(&mine); 3]);
     drop(second);
     test.gone();
 }
@@ -509,7 +559,7 @@ fn what_was_saved_last_counts() {
             [test.disk(), test.here()].map(|t| t[0].clone()),
             [longer(&mine), longer(&mine)]
         );
-        assert!(!test.asks() && test.said("Yours is kept: [bones] head") > 0);
+        assert!(!test.asks() && test.said("Yours is kept: the joint head") > 0);
     }
     // A movement that was added and taken out again does not come back.
     let nod = test.adds_a_nod();
@@ -575,7 +625,7 @@ fn taking_the_file_and_then_back_leaves_what_the_person_has_saved() {
     assert!(theirs.contains(head) && theirs != text);
     test.writes([&theirs, &drawing]);
     assert!(test.asks());
-    test.window.press("Take the file");
+    test.window.press("Take the agent's");
     test.window.settle();
     assert_eq!(test.disk()[0], theirs);
     // And something more, after the answer.

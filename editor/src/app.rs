@@ -3554,16 +3554,26 @@ impl App {
                 Some([false, true]) => "Two versions of drawing.svg",
                 _ => "Two versions of character.toml",
             };
-            let why = match clash.and_then(|c| c.about.as_ref()) {
+            let about = clash.and_then(|c| c.about());
+            let take = match about {
+                Some(_) => "Take the agent's",
+                None => "Take the file",
+            };
+            let why = match about {
+                Some(about) if clash.is_some_and(|c| c.is_asked_elsewhere()) => {
+                    format!(
+                        "An agent has changed what you saved in another window: {about}. One answer is enough, here or there."
+                    )
+                }
                 Some(about) => {
                     format!("An agent has changed what you saved while it worked: {about}.")
                 }
                 None => "Another program saved the file while you changed it here.".into(),
             };
             let text = format!(
-                "{why} Which one should go on? Undo brings the other one back if you take the file."
+                "{why} Which one should go on? Undo brings yours back if you choose the other one."
             );
-            match ask(ui, whole, title, &text, &["Keep mine", "Take the file"]) {
+            match ask(ui, whole, title, &text, &["Keep mine", take]) {
                 Some(0) => document.settle_clash(true),
                 Some(_) => document.settle_clash(false),
                 None => {}
@@ -3575,10 +3585,10 @@ impl App {
             ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
             let title = "An agent has changed what you saved";
             let text = format!(
-                "It works on this character in another window, and its file has another version of {}. That window asks too. Undo takes back what you bring back here.",
-                document.replaced.as_deref().unwrap_or_default()
+                "You saved {} here, and the agent in another window has written something else there. Its other work stays. That window asks too, and one answer is enough.",
+                document.replaced_in_words()
             );
-            let answers = ["Bring mine back", "Leave it"];
+            let answers = ["Bring mine back", "Keep the agent's"];
             if let Some(answer) = ask(ui, whole, title, &text, &answers) {
                 document.settle_replaced(answer == 0);
             }

@@ -286,7 +286,6 @@ impl Document {
         // What was saved in another window is in the files that the agent began with, as if it had been there before.
         self.watched = Some(Watched::new(base.each_ref(), None));
         self.take_saves();
-        self.inbox = None;
         let changed_too = self.watched.take().and_then(|watched| {
             if watched.is_as(&base) {
                 return None;

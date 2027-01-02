@@ -3,12 +3,16 @@
 //! saved it in the other window. So that one says it: each save goes into a folder of the window with the agent first,
 //! and into the file after that.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::settings;
 
-/// What the person has saved in another window.
+/// What a window asks about: the names, by the place of the window where each was saved.
+pub(super) type Asks = BTreeMap<usize, Vec<String>>;
+
+/// What the person has saved, here or in another window.
 pub(super) struct Saved {
     /// The place of that window.
     pub from: usize,
@@ -21,6 +25,8 @@ pub(super) struct Saved {
 /// Where the other windows put what they save, for as long as an agent works in this one.
 pub(super) struct Inbox(PathBuf);
 
+const LEFT: &str = "left";
+
 fn inbox(path: &Path, number: usize) -> Option<PathBuf> {
     settings::beside_lock(path, number, "saves")
 }
@@ -32,7 +38,7 @@ fn question(path: &Path, number: usize) -> Option<PathBuf> {
 /// What this window asks the person about, as the other windows read it.
 pub(super) struct Question {
     file: Option<PathBuf>,
-    asks: Option<String>,
+    asks: Asks,
 }
 
 impl Question {
@@ -41,36 +47,41 @@ impl Question {
         drop(inbox(path, number).map(Inbox));
         let file = question(path, number);
         file.as_ref().map(std::fs::remove_file);
-        Question { file, asks: None }
+        Question {
+            file,
+            asks: Asks::new(),
+        }
     }
 
-    /// It asks about a save that an agent has changed, or does so no more. With the place of the window where that was
-    /// saved.
-    pub fn says(&mut self, about: Option<(usize, &str)>) {
-        if self.asks.as_deref() == about.map(|a| a.1) {
+    /// It asks about saves that an agent has changed, or does so no more.
+    pub fn says(&mut self, asks: &Asks) {
+        if self.asks == *asks {
             return;
         }
-        self.asks = about.map(|a| a.1.into());
+        self.asks.clone_from(asks);
         let Some(file) = &self.file else { return };
-        let _ = match about {
-            // With the time, because it may ask about the same once more.
-            Some((from, about)) => {
-                let text = format!("{from} {} {about}", now());
+        let _ = match asks.is_empty() {
+            true => std::fs::remove_file(file),
+            false => {
+                // With the time, because it may ask about the same once more.
+                let text = serde_json::json!([now().to_string(), asks]).to_string();
                 bonekit_core::replace_file(file, text.as_bytes())
             }
-            None => std::fs::remove_file(file),
         };
     }
 
     /// The next one is another one, also about the same.
     pub fn is_new(&mut self) {
-        self.asks = Some(String::new());
+        self.asks.clear();
     }
 }
 
 impl Drop for Question {
     fn drop(&mut self) {
-        self.says(None);
+        // Also if the same is to be asked anew.
+        if let Some(file) = &self.file {
+            let _ = std::fs::remove_file(file);
+        }
     }
 }
 
@@ -104,6 +115,14 @@ impl Inbox {
         };
         all.into_iter().filter_map(read).collect()
     }
+
+    /// What another window leaves as the agent has it.
+    pub fn left(&self) -> Option<Vec<String>> {
+        let file = self.0.join(LEFT);
+        let names = serde_json::from_slice(&std::fs::read(&file).ok()?).ok();
+        let _ = std::fs::remove_file(file);
+        names
+    }
 }
 
 impl Drop for Inbox {
@@ -113,36 +132,49 @@ impl Drop for Inbox {
     }
 }
 
+/// The person was asked here and leaves these as the agent has them.
+pub(super) fn leave(path: &Path, number: usize, names: &[String]) {
+    let text = serde_json::json!(names).to_string();
+    for folder in listening(path, number) {
+        // If it fails, that window goes on asking.
+        let _ = bonekit_core::replace_file(&folder.join(LEFT), text.as_bytes());
+    }
+}
+
 fn now() -> u128 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     now.unwrap_or_default().as_nanos()
 }
 
-/// The person saves this. Every other window in which an agent works on the same folder is told. Gives whether there is
-/// one.
-pub(super) fn tell(path: &Path, saved: &Saved) -> bool {
-    let mut any = false;
-    for other in settings::other_places(path, Some(saved.from)) {
-        let Some(folder) = inbox(path, other).filter(|f| f.is_dir()) else {
-            continue;
-        };
-        any = true;
-        let text = serde_json::json!([saved.from, saved.i, saved.before, saved.now]).to_string();
-        // The save itself does not wait for this.
+/// The windows in which an agent works on the same folder, except for the one at this place.
+fn listening(path: &Path, but: usize) -> impl Iterator<Item = PathBuf> {
+    let all = settings::other_places(path, Some(but));
+    all.filter_map(|n| inbox(path, n).filter(|f| f.is_dir()))
+}
+
+/// Whether there is one.
+pub(super) fn is_heard(path: &Path, number: usize) -> bool {
+    listening(path, number).next().is_some()
+}
+
+/// The person saves this, and every other window in which an agent works on the same folder is told. Gives whether all of
+/// them have it, and None if there is none.
+pub(super) fn tell(path: &Path, saved: &Saved) -> Option<bool> {
+    let text = serde_json::json!([saved.from, saved.i, saved.before, saved.now]).to_string();
+    let all = listening(path, saved.from).map(|folder| {
         let file = folder.join(format!("{:039}-{}.json", now(), saved.from));
-        let _ = bonekit_core::replace_file(&file, text.as_bytes());
-    }
-    any
+        bonekit_core::replace_file(&file, text.as_bytes()).is_ok()
+    });
+    all.reduce(|a, b| a && b)
 }
 
 /// What another window asks about that was saved at this place: when it has begun to ask, and the names.
-pub(super) fn asked(path: &Path, number: usize) -> Option<(String, String)> {
+pub(super) fn asked(path: &Path, number: usize) -> Option<(String, Vec<String>)> {
     let others = settings::other_places(path, Some(number));
-    let all = others.filter_map(|n| std::fs::read_to_string(question(path, n)?).ok());
-    let mut all = all.filter_map(|text| {
-        let (from, rest) = text.split_once(' ')?;
-        let (since, about) = rest.split_once(' ')?;
-        (from == number.to_string()).then(|| (since.into(), about.into()))
+    let mut all = others.filter_map(|n| {
+        let text = std::fs::read(question(path, n)?).ok()?;
+        let (since, mut asks): (String, Asks) = serde_json::from_slice(&text).ok()?;
+        Some((since, asks.remove(&number)?))
     });
     all.next()
 }

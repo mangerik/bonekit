@@ -7,9 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use bonekit_core::Scene;
 use toml::{Table, Value};
 
+use super::Document;
 use super::elsewhere::{Inbox, Saved};
 use super::request::{free_name, joined};
-use super::{Clash, Document};
 use crate::colours;
 use crate::text::{NAMED, Outline};
 
@@ -146,13 +146,14 @@ pub(super) fn with_entry(text: &str, mine: &str, section: &str, name: &str) -> O
     Some(out)
 }
 
-/// How a person reads it: "nod" for a clip, "[bones] head" for one entry.
+/// How a person reads it: "nod" for a clip, "the joint head" or "[walk] length" for one entry.
 fn shown(section: &str, name: Option<&str>) -> String {
     let own = NAMED.iter().find_map(|n| {
         let rest = section.strip_prefix(n)?;
         rest.strip_prefix('.')
     });
     match (own.unwrap_or(section), name) {
+        ("bones", Some(name)) => format!("the joint {name}"),
         (own, Some(name)) => format!("[{own}] {name}"),
         (own, None) => own.into(),
     }
@@ -427,6 +428,56 @@ fn changed_along(knows: &[String; 2], was: &[String; 2], now: &[String; 2]) -> [
     [one(0, &data), one(1, &drawing)]
 }
 
+/// One of the files with what makes `now` of `was`.
+pub(super) fn along(i: usize, file: &str, was: &str, now: &str) -> String {
+    let only = |text: &str| {
+        let mut files = [String::new(), String::new()];
+        files[i] = text.into();
+        files
+    };
+    let [data, drawing] = changed_along(&only(file), &only(was), &only(now));
+    if i == 0 { data } else { drawing }
+}
+
+/// How a person reads what makes `now` of `was`.
+fn changed_names(i: usize, was: &str, now: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    if i == 1 {
+        let [old, new] = [was, now].map(|t| bonekit_core::drawings(t).unwrap_or_default());
+        let all = old.keys().chain(new.keys());
+        out.extend(all.filter(|id| old.get(*id) != new.get(*id)).cloned());
+        out.extend(colours::between(was, now).into_iter().map(|c| c.0));
+        return out;
+    }
+    let [old, new] = [was, now].map(|t| said(t).unwrap_or_default());
+    for section in old.keys().chain(new.keys()).collect::<BTreeSet<_>>() {
+        let (old, new) = (old.get(section), new.get(section));
+        if old == new {
+            continue;
+        }
+        if old.is_none() || new.is_none() {
+            out.insert(shown(section, None));
+        }
+        let [old, new] = [old, new].map(|s| s.cloned().unwrap_or_default());
+        let names: BTreeSet<&String> = old.keys().chain(new.keys()).collect();
+        let names = names.into_iter().filter(|n| old.get(*n) != new.get(*n));
+        out.extend(names.map(|n| shown(section, Some(n))));
+    }
+    out
+}
+
+impl Saved {
+    /// Whether it has changed what is called so in a question.
+    pub(super) fn touches(&self, name: &str) -> bool {
+        changed_names(self.i, &self.before, &self.now)
+            .iter()
+            .any(|own| {
+                let rest = name.strip_prefix(&own[..]);
+                rest.is_some_and(|r| r.is_empty() || r == " deleted" || r.starts_with(" as "))
+            })
+    }
+}
+
 /// What was saved between two messages and is gone: what `sent` has otherwise than `knows`, and `now` as that again.
 fn data_gone(knows: &str, sent: &str, now: &Said) -> Vec<String> {
     let (Some(knows), Some(sent)) = (said(knows), said(sent)) else {
@@ -494,8 +545,9 @@ impl Watched {
         }
     }
 
-    /// The person has saved this, and the agent may still have the one before. Gives whether it is another one.
-    pub(super) fn saved(&mut self, i: usize, text: &str) -> bool {
+    /// The person has saved this at this place, and the agent may still have the one before. Gives it if it is another
+    /// one.
+    pub(super) fn saved(&mut self, i: usize, text: &str, from: usize) -> Option<Saved> {
         let old = std::mem::replace(&mut self.mine[i], text.into());
         self.broken[i] = false;
         match i {
@@ -506,7 +558,12 @@ impl Watched {
             _ if !self.drawing.contains(&old) => self.drawing.push(old.clone()),
             _ => {}
         }
-        old != text
+        (old != text).then(|| Saved {
+            from,
+            i,
+            before: old,
+            now: text.into(),
+        })
     }
 
     /// What this file does to what the person has saved. As one kind, with what is the file without that.
@@ -555,15 +612,8 @@ impl Watched {
     /// The person has saved this in another window, and the agent may still have the one before. Gives what it makes of
     /// the file here, which may not have all yet that was in the other one.
     fn saved_elsewhere(&mut self, saved: &Saved) -> String {
-        let only = |text: &String| {
-            let mut files = [String::new(), String::new()];
-            files[saved.i].clone_from(text);
-            files
-        };
-        let [mine, before, now] = [&self.mine[saved.i], &saved.before, &saved.now].map(only);
-        let [data, drawing] = changed_along(&mine, &before, &now);
-        let text = if saved.i == 0 { data } else { drawing };
-        self.saved(saved.i, &text);
+        let text = along(saved.i, &self.mine[saved.i], &saved.before, &saved.now);
+        self.saved(saved.i, &text, saved.from);
         text
     }
 
@@ -623,6 +673,8 @@ impl Watched {
 impl Document {
     /// An agent begins to work in the folder, and what it writes is seen at once. Everything is saved by now.
     pub fn watch(&mut self) {
+        // What another window has saved a moment ago is not its work.
+        self.look_now();
         let knows = self.agent_knows.take();
         self.watched = Some(Watched::new(self.on_disk(), knows));
         self.opens_inbox();
@@ -632,8 +684,41 @@ impl Document {
     pub(super) fn opens_inbox(&mut self) {
         // The old one goes first, because both are the same folder.
         self.inbox = None;
-        self.saved_by = None;
+        self.saves.clear();
         self.inbox = Inbox::open(&self.path, self.place.number);
+        let but = Some(self.place.number);
+        if self.inbox.is_none()
+            && crate::settings::other_places(&self.path, but)
+                .next()
+                .is_some()
+        {
+            self.notice = Some("Another window cannot say what you save in it. Save only here until the agent is done".into());
+        }
+    }
+
+    /// What is saved elsewhere counts until the person has answered, also if the agent is done.
+    pub(super) fn hears_no_more(&mut self) {
+        if self.watched.is_none() && self.request.is_none() && self.clash.is_none() {
+            self.inbox = None;
+            self.saves.clear();
+        }
+    }
+
+    /// Whether the person is asked about what an agent has changed in this file.
+    fn asks_about(&self, i: usize) -> bool {
+        self.clash.as_ref().is_some_and(|c| !c.names[i].is_empty())
+    }
+
+    /// The question about this file is gone, and it is as the person had saved it.
+    fn asks_no_more(&mut self, i: usize) {
+        let Some(clash) = &mut self.clash else { return };
+        let was = std::mem::take(&mut clash.was[i]);
+        (clash.files[i], clash.names[i]) = (None, vec![]);
+        match i {
+            0 => self.saved = was,
+            _ => self.saved_drawing = was,
+        }
+        self.clash.take_if(|c| c.files.iter().all(Option::is_none));
     }
 
     /// What the person has saved in other windows since the last look is theirs here too, also if the agent has written
@@ -641,27 +726,77 @@ impl Document {
     pub(super) fn take_saves(&mut self) {
         let all = self.inbox.as_ref().map(Inbox::take).unwrap_or_default();
         for saved in all {
-            let Some(watched) = &mut self.watched else {
-                return;
-            };
-            let was = watched.mine[saved.i].clone();
-            let text = watched.saved_elsewhere(&saved);
-            self.saved_by = Some(saved.from);
-            if let Some(clash) = &mut self.clash
-                && clash.files[saved.i].take().is_some()
-            {
-                // It may be the answer. If not, the file on the disk asks again.
-                match saved.i {
-                    0 => self.saved = was,
-                    _ => self.saved_drawing = was,
+            let i = saved.i;
+            if let Some(watched) = &mut self.watched {
+                let text = watched.saved_elsewhere(&saved);
+                // The file on the disk asks again if this is not the answer.
+                if self.asks_about(i) {
+                    self.asks_no_more(i);
+                }
+                match i {
+                    0 => self.take_text_beside(text, &saved),
+                    _ => self.take_drawing(text, false),
+                }
+            } else {
+                self.take_answer_beside(&saved);
+            }
+            self.saves.push(saved);
+        }
+    }
+
+    /// The other window has saved this, and here something may not be saved yet.
+    fn take_text_beside(&mut self, text: String, saved: &Saved) {
+        let own = changed_names(0, &self.saved, &self.text);
+        if self.clash.is_some() || own.is_empty() || own.iter().any(|name| saved.touches(name)) {
+            return self.take_text(text, false);
+        }
+        let mine = along(0, &self.text, &saved.before, &saved.now);
+        self.saved = text;
+        self.change(mine);
+    }
+
+    /// The agent is done, and the person is still asked. What was saved in another window by now is in both versions, and
+    /// if it is about what is asked, it is the answer.
+    fn take_answer_beside(&mut self, saved: &Saved) {
+        let i = saved.i;
+        let Some(clash) = self.clash.as_mut().filter(|c| !c.names[i].is_empty()) else {
+            return;
+        };
+        let with = |text: &str| along(i, text, &saved.before, &saved.now);
+        clash.names[i].retain(|name| !saved.touches(name));
+        let theirs = clash.files[i].as_deref().map(with).unwrap_or_default();
+        clash.files[i] = Some(theirs.clone());
+        clash.was[i] = with(&clash.was[i]);
+        let is_answered = clash.names[i].is_empty();
+        let mut files = [self.text.clone(), self.drawing.clone()];
+        files[i] = with(&files[i]);
+        match i {
+            0 => self.saved = theirs,
+            _ => self.saved_drawing = theirs,
+        }
+        if is_answered {
+            self.asks_no_more(i);
+        } else {
+            self.tell_whom();
+        }
+        self.turn_into(files);
+    }
+
+    /// Finds the windows where the person has saved what is asked about.
+    fn tell_whom(&mut self) {
+        let Some(clash) = &mut self.clash else { return };
+        let mut asks = super::elsewhere::Asks::new();
+        for (i, names) in clash.names.iter().enumerate() {
+            let of = |s: &&Saved| s.i == i;
+            for name in names {
+                let all = || self.saves.iter().rev().filter(of);
+                let last = all().find(|s| s.touches(name)).or(all().next());
+                if let Some(s) = last.filter(|s| s.from != self.place.number) {
+                    asks.entry(s.from).or_default().push(name.clone());
                 }
             }
-            self.clash.take_if(|c| c.files.iter().all(Option::is_none));
-            match saved.i {
-                0 => self.take_text(text, false),
-                _ => self.take_drawing(text, false),
-            }
         }
+        clash.asks = asks;
     }
 
     /// The files that the agent was given, with all that the person has saved since. None if the two cannot be told apart.
@@ -694,7 +829,6 @@ impl Document {
         let Some(watched) = &mut self.watched else {
             return Some(theirs);
         };
-        let mine = watched.mine[i].clone();
         watched.knows[i].clone_from(&theirs);
         let (text, names, without) = match watched.came(i, &theirs) {
             Came::Broken => {
@@ -726,14 +860,10 @@ impl Document {
             0 => watched.data = without.0,
             _ => watched.drawing = without.1,
         }
-        if let Some(clash) = &mut self.clash
-            && clash.files[i].take().is_some()
-        {
-            // The question was about an older file, and this one answers it.
-            let saved = [&mut self.saved, &mut self.saved_drawing];
-            *saved.into_iter().nth(i)? = mine;
+        // The question was about an older file, and this one answers it.
+        if self.asks_about(i) {
+            self.asks_no_more(i);
         }
-        self.clash.take_if(|c| c.files.iter().all(Option::is_none));
         if !names.is_empty() {
             let old = self.told.take().map(|t| t + ", ").unwrap_or_default();
             self.told = Some(old + &few(&names));
@@ -742,14 +872,23 @@ impl Document {
     }
 
     /// The window keeps what the person has, and the disk has the other one.
-    fn ask_about(&mut self, i: usize, theirs: String, names: Vec<String>) {
+    fn ask_about(&mut self, i: usize, theirs: String, mut names: Vec<String>) {
+        let mut was = self.on_disk()[i].clone();
+        // It was asked already about what was saved in another window, and that has to be in one of the two versions.
+        let asked = self.clash.as_mut().filter(|c| c.names[i].is_empty());
+        if let Some(saved) = asked.and_then(|c| c.files[i].take()) {
+            let more = changed_names(i, &was, &saved);
+            let more: Vec<String> = more.into_iter().filter(|n| !names.contains(n)).collect();
+            names.extend(more);
+            self.change(along(i, &saved, &was, &self.text));
+            was = saved;
+        }
         let clash = self.clash.get_or_insert_default();
-        let old = clash.about.take().unwrap_or_default();
-        clash.about = Some(match old.is_empty() || clash.files[i].is_some() {
-            true => few(&names),
-            false => format!("{old}, {}", few(&names)),
-        });
-        clash.files[i] = Some(theirs.clone());
+        if clash.files[i].replace(theirs.clone()).is_none() {
+            clash.was[i] = was;
+        }
+        clash.names[i] = names;
+        self.tell_whom();
         // The other windows hear of it also if this one has asked about the same before.
         self.question.is_new();
         match i {
@@ -767,7 +906,6 @@ impl Document {
         let Some(watched) = self.watched.take() else {
             return Ended::default();
         };
-        self.inbox = None;
         let (ended, changed) = (watched.ended(), watched.changed());
         self.agent_knows = Some(watched.knows);
         let broken = watched.broken;
@@ -794,14 +932,16 @@ impl Document {
                 }
             }
         }
+        self.hears_no_more();
         ended
     }
 
     /// Answers a clash: `mine` keeps what is in the window, otherwise the files on the disk are taken.
     pub fn settle_clash(&mut self, mine: bool) {
-        let Some(Clash { files, about }) = self.clash.take() else {
+        let Some(clash) = self.clash.take() else {
             return;
         };
+        let (files, about) = (clash.files.clone(), clash.about());
         let [data, drawing] = files;
         if let Some(text) = &data {
             self.saved.clone_from(text);
@@ -882,7 +1022,7 @@ mod tests {
         // One value, a new one, and one that went.
         let (text, names) = back(&DATA.replace("[10, 20]", "[11, 20]"), &theirs);
         assert_eq!(text, theirs.replace("[10, 20]", "[11, 20]"));
-        assert_eq!(names, ["[bones] arm"]);
+        assert_eq!(names, ["the joint arm"]);
         let (text, _) = back(
             &DATA.replace("length = 1\n", "length = 1\nhead = 3\n"),
             &theirs,
@@ -908,8 +1048,8 @@ mod tests {
         let agent = |text: &str| text.replace("[10, 5]", "[10, 6]");
         for (saved, name) in [
             // Changed and back, and changed twice.
-            ([&moved("[11, 20]"), DATA], "[bones] arm"),
-            ([&moved("[11, 20]"), &moved("[12, 20]")], "[bones] arm"),
+            ([&moved("[11, 20]"), DATA], "the joint arm"),
+            ([&moved("[11, 20]"), &moved("[12, 20]")], "the joint arm"),
             // Added and taken out, added and changed, taken out and put back.
             ([&nod, DATA], "nod deleted"),
             ([&nod, &nod.replace("[1, 4]", "[1, 9]")], "[nod] head"),
@@ -917,7 +1057,7 @@ mod tests {
         ] {
             let mut watched = Watched::new([&DATA.into(), &String::new()], None);
             for text in saved {
-                watched.saved(0, text);
+                watched.saved(0, text, 0);
             }
             let [first, last] = saved;
             let Came::Back(text, names, less) = data_came(&watched.data, last, &agent(first))
@@ -937,7 +1077,7 @@ mod tests {
         // A third place for the same joint is for the person to decide, also if theirs is where it was at first.
         let older = [DATA, &moved("[11, 20]")].map(|t| said(t).unwrap());
         let came = data_came(&older, DATA, &moved("[15, 20]"));
-        assert!(matches!(came, Came::Both(names) if names == ["[bones] arm"]));
+        assert!(matches!(came, Came::Both(names) if names == ["the joint arm"]));
         // The one of the agent has the name, and that of the person was saved twice.
         let other = nod.replace("[1, 4]", "[1, 9]");
         let older = [DATA, &nod].map(|t| said(t).unwrap());
@@ -953,7 +1093,7 @@ mod tests {
     fn what_went_with_the_next_message_has_a_name() {
         let sent = format!("{DATA}{NOD}").replace("[10, 20]", "[11, 20]");
         let gone = |now: &str| data_gone(DATA, &sent, &said(now).unwrap());
-        assert_eq!(gone(DATA), ["[bones] arm", "nod"]);
+        assert_eq!(gone(DATA), ["the joint arm", "nod"]);
         // Another place, and another nod, are work on what was there.
         let other = sent.replace("[11, 20]", "[12, 20]");
         assert!(gone(&other.replace("[1, 4]", "[1, 9]")).is_empty());
@@ -984,11 +1124,11 @@ mod tests {
     fn a_person_decides_where_both_have_changed_the_same() {
         let mine = DATA.replace("[10, 20]", "[11, 20]");
         let other = DATA.replace("[10, 20]", "[12, 20]");
-        assert_eq!(both(&mine, &other), ["[bones] arm"]);
+        assert_eq!(both(&mine, &other), ["the joint arm"]);
         let none = DATA.replace("arm = [\"body\", [10, 20]]\n", "");
-        assert_eq!(both(&mine, &none), ["[bones] arm"]);
-        assert_eq!(both(&none, &other), ["[bones] arm"]);
-        assert_eq!(both(&mine, ""), ["[bones] arm"]);
+        assert_eq!(both(&mine, &none), ["the joint arm"]);
+        assert_eq!(both(&none, &other), ["the joint arm"]);
+        assert_eq!(both(&mine, ""), ["the joint arm"]);
         let longer = DATA.replace("length = 1.0", "length = 2.0");
         let gone = DATA.replace("[clip.wave]\nlength = 1.0\n", "");
         assert_eq!(both(&gone, &longer), ["wave"]);
@@ -996,7 +1136,7 @@ mod tests {
         // Written in a way that lines do not help with.
         let inline = "bones = { arm = [\"body\", [10, 20]], head = [\"body\", [10, 5]] }\nwalk = { length = 1 }\nclip = { wave = { length = 1.0 } }\n";
         let added = DATA.replace("[10, 5]]\n", "[10, 5]]\nleg = [\"body\", [1, 1]]\n");
-        assert_eq!(both(&added, inline), ["[bones] leg"]);
+        assert_eq!(both(&added, inline), ["the joint leg"]);
         assert!(matches!(came(&mine, "[bones"), Came::Broken));
     }
 
@@ -1140,3 +1280,6 @@ mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+mod two_windows;

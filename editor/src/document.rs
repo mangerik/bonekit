@@ -200,8 +200,26 @@ enum Origin {
 pub struct Clash {
     /// What is on the disk, of those that are in question.
     pub files: [Option<String>; 2],
-    /// What both have changed, if it was saved here while an agent was at work.
-    pub about: Option<String>,
+    /// What was saved here before.
+    was: [String; 2],
+    /// What both have changed, if it was saved while an agent was at work.
+    names: [Vec<String>; 2],
+    /// The other windows where that was saved.
+    asks: elsewhere::Asks,
+}
+
+impl Clash {
+    /// What an agent has changed of what the person had saved, if it is about that.
+    pub fn about(&self) -> Option<String> {
+        let all = self.names.iter().filter(|n| !n.is_empty());
+        let all: Vec<String> = all.map(|n| watched::few(n)).collect();
+        (!all.is_empty()).then(|| all.join(", "))
+    }
+
+    /// Whether some of it was saved in another window, which asks too.
+    pub fn is_asked_elsewhere(&self) -> bool {
+        !self.asks.is_empty()
+    }
 }
 
 /// A build that waits for the compiler.
@@ -270,14 +288,16 @@ pub struct Document {
     request: Option<request::Request>,
     /// An agent works on it, and what it writes is seen at once.
     watched: Option<watched::Watched>,
-    /// The place of that window, if the last save was there.
-    saved_by: Option<usize>,
-    /// Both files as they were saved here last while an agent was at work in another window.
-    saved_beside: Option<[String; 2]>,
+    /// All that was saved since the agent has begun, here and there.
+    saves: Vec<elsewhere::Saved>,
+    /// What was saved here while an agent was at work in another window.
+    saved_beside: Vec<elsewhere::Saved>,
+    /// That window could not be told.
+    untold: bool,
     /// Since when that one asks about them.
     others_ask: Option<String>,
     /// What its agent has changed of them, until the person has answered here or there.
-    pub replaced: Option<String>,
+    pub replaced: Option<Vec<String>>,
     /// What the person had saved and an agent has left out, and that is back. The chat says it too.
     pub told: Option<String>,
     /// The files as the agent knows them from the last message.
@@ -464,8 +484,9 @@ impl Document {
             request: None,
             watched: None,
             inbox: None,
-            saved_by: None,
-            saved_beside: None,
+            saves: vec![],
+            saved_beside: vec![],
+            untold: false,
             others_ask: None,
             replaced: None,
             told: None,
@@ -700,11 +721,25 @@ impl Document {
 
     /// character.toml on the disk is another one.
     fn take_text(&mut self, text: String, first: bool) {
+        // While the person is asked, what else comes is in both versions.
+        if let Some(clash) = &mut self.clash
+            && let Some(old) = clash.files[0].as_mut().filter(|old| **old != text)
+        {
+            let old = std::mem::replace(old, text.clone());
+            if !clash.names[0].is_empty() {
+                self.saved.clone_from(&text);
+            }
+            let mine = watched::along(0, &text, &old, &self.text);
+            self.change(mine);
+            return;
+        }
         if text == self.saved {
             return;
         }
         if self.text != self.saved && text != self.text {
-            self.clash.get_or_insert_default().files[0] = Some(text);
+            let clash = self.clash.get_or_insert_default();
+            clash.was[0].clone_from(&self.saved);
+            clash.files[0] = Some(text);
             return;
         }
         self.saved = text.clone();
@@ -718,6 +753,9 @@ impl Document {
     /// The drawing on the disk is another one. What the hand has changed and not saved stays, shape by shape.
     fn take_drawing(&mut self, theirs: String, first: bool) {
         let base = std::mem::replace(&mut self.saved_drawing, theirs.clone());
+        if let Some(asked) = self.clash.as_mut().and_then(|c| c.files[1].as_mut()) {
+            asked.clone_from(&theirs);
+        }
         if first {
             self.drawing = theirs;
             return;
@@ -842,7 +880,6 @@ impl Document {
             self.tell_others(i, text);
             self.write(i, text)?;
         }
-        self.saved_beside = self.saved_beside.take().map(|_| files.clone());
         self.end_gesture();
         self.forget_news();
         let [text, drawing] = files.clone();
@@ -865,48 +902,75 @@ impl Document {
     /// The person wants this file so. It has to be said before it is written, or it looks like the work of an agent.
     fn tell_others(&mut self, i: usize, now: &str) {
         let before = self.on_disk()[i].clone();
-        if before != now {
-            let now = now.into();
-            let from = self.place.number;
-            let saved = elsewhere::Saved {
-                from,
-                i,
-                before,
-                now,
-            };
-            if elsewhere::tell(&self.path, &saved) {
-                self.saved_beside = Some([self.text.clone(), self.drawing.clone()]);
-            }
+        if before == now {
+            return;
+        }
+        let saved = elsewhere::Saved {
+            from: self.place.number,
+            i,
+            before,
+            now: now.into(),
+        };
+        if let Some(all) = elsewhere::tell(&self.path, &saved) {
+            self.untold |= !all;
+            self.saved_beside.push(saved);
         }
     }
 
     /// Says to the other windows what this one asks about, and hears it from them.
     fn ask_around(&mut self) {
-        let by = self.saved_by;
-        let about = self.clash.as_ref().and_then(|c| c.about.clone());
-        self.question.says(by.zip(about.as_deref()));
-        if self.saved_beside.is_some() {
+        if let Some(names) = self.inbox.as_ref().and_then(elsewhere::Inbox::left)
+            && let Some(clash) = &self.clash
+            && clash.names.iter().flatten().all(|n| names.contains(n))
+            && clash.about().is_some()
+        {
+            self.settle_clash(false);
+        }
+        let none = elsewhere::Asks::new();
+        let asks = self.clash.as_ref().map_or(&none, |c| &c.asks);
+        self.question.says(asks);
+        self.hears_no_more();
+        if !self.saved_beside.is_empty() {
             let now = elsewhere::asked(&self.path, self.place.number);
-            let (since, about) = now.unzip();
+            let (since, names) = now.unzip();
             if since != self.others_ask {
-                (self.others_ask, self.replaced) = (since, about);
+                (self.others_ask, self.replaced) = (since, names);
+            }
+            if self.others_ask.is_none() && !elsewhere::is_heard(&self.path, self.place.number) {
+                self.saved_beside.clear();
             }
         }
     }
 
-    /// An agent in another window has changed what was saved here. Puts that back as it was, or leaves it to the other
-    /// window.
+    /// What it has changed of that, in a few words.
+    pub fn replaced_in_words(&self) -> String {
+        watched::few(self.replaced.as_deref().unwrap_or_default())
+    }
+
+    /// An agent in another window has changed what was saved here. Puts that back into the files as they are now, or
+    /// leaves it so. The other window asks on only about what was not asked here.
     pub fn settle_replaced(&mut self, back: bool) {
-        self.replaced = None;
-        let Some(files) = self.saved_beside.clone().filter(|_| back) else {
-            return;
-        };
+        let names = self.replaced.take().unwrap_or_default();
+        if !back {
+            return elsewhere::leave(&self.path, self.place.number, &names);
+        }
         // What it has written has to be here first, or the save would only find it.
         self.look_now();
-        if self.clash.is_none() {
-            self.turn_into(files);
-            self.save();
+        if self.clash.is_some() {
+            return;
         }
+        let mut files = [self.text.clone(), self.drawing.clone()];
+        let about = |s: &&elsewhere::Saved| names.iter().any(|n| s.touches(n));
+        let mut saves: Vec<_> = self.saved_beside.iter().filter(about).collect();
+        if saves.is_empty() {
+            // It is about the whole file.
+            saves = self.saved_beside.iter().collect();
+        }
+        for s in saves {
+            files[s.i] = watched::along(s.i, &files[s.i], &s.before, &s.now);
+        }
+        self.turn_into(files);
+        self.save();
     }
 
     /// Writes one of the two files. An empty character.toml means that there is none.
@@ -1242,10 +1306,9 @@ impl Document {
                 self.notice = Some(e);
                 return;
             }
-            if let Some(watched) = &mut self.watched
-                && watched.saved(i, &text)
-            {
-                self.saved_by = None;
+            let from = self.place.number;
+            if let Some(watched) = &mut self.watched {
+                self.saves.extend(watched.saved(i, &text, from));
             }
             match i {
                 0 => self.saved = text,
@@ -1264,7 +1327,10 @@ impl Document {
                 folder,
                 revision: self.revision,
             });
-        self.notice = Some("Saved".into());
+        self.notice = Some(match std::mem::take(&mut self.untold) {
+            true => "Saved, but an agent in another window may write over it. That window could not be told".into(),
+            false => "Saved".into(),
+        });
         self.build();
     }
 
