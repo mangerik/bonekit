@@ -98,6 +98,34 @@ fn one_press_gives_a_movement_and_one_step_takes_it_away() {
     gone(&folder);
 }
 
+/// Measuring a rich character takes seconds on a slow computer. Nobody has to wait for it, and no card moves meanwhile.
+#[test]
+fn a_card_can_be_pressed_before_all_are_measured() {
+    let folder = copy_of("gupala", "ready-early");
+    let mut window = Window::open(Some(folder.clone()));
+    window.press("Add a movement");
+    while !there(&window, "Add Nod") {
+        window.run(1);
+    }
+    let whole = window.harness.state().settled();
+    assert!(!whole, "they were all measured at once");
+    window.picture("ready-early");
+    let cards = ["See Walk", "Add Nod", "Add Wave", "Add Angry", "Add Dizzy"];
+    let places = |w: &Window| cards.map(|name| w.harness.get_by_label(name).rect());
+    let early = places(&window);
+    window.settle();
+    assert_eq!(early, places(&window));
+    window.picture("ready-late");
+    // And once more, pressed at first sight.
+    window.key(Key::Escape);
+    window.press("Add a movement");
+    window.press("Add Angry");
+    window.settle();
+    assert!(files(&window)[0].contains("[clip.angry]"));
+    drop(window);
+    own::remove(&folder).unwrap();
+}
+
 #[test]
 fn the_choices_go_when_a_key_is_changed_by_hand() {
     let folder = copy_of("_mascot", "ready-hand");

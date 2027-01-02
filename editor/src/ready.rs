@@ -2,8 +2,9 @@
 //! Where the arms of a drawing are nobody has to write down: they are pressed once.
 
 use std::panic::catch_unwind;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, OnceLock, Weak};
 
 use bonekit_core::{Scene, edit};
 use bonekit_moves::{Body, Choice, Movement, Side, Size, Speed};
@@ -77,14 +78,19 @@ impl Need {
     }
 }
 
+type Reach = OnceLock<[f32; 4]>;
+
 struct Card {
     name: String,
     group: String,
     does: Does,
     plays: Plays,
-    /// Where something of it is seen in some moment, in units of the drawing: left, top, right, bottom.
-    reach: [f32; 4],
+    /// Where something of it is seen in some moment, in units of the drawing: left, top, right, bottom. It takes long to
+    /// find out, and until then the card stands in its place without a picture.
+    reach: Arc<Reach>,
     canvas: Option<(Canvas, View)>,
+    /// The picture of the card that stood here before the character was changed.
+    before: Option<(Canvas, View)>,
     fresh: bool,
 }
 
@@ -98,7 +104,7 @@ struct Plays {
 
 /// What is worked out beside the window: the character with every movement that it can make.
 struct Found {
-    c: Character,
+    c: Arc<Character>,
     cards: Vec<Card>,
     /// Why some do not fit, for those that no arm would help.
     not: Vec<(String, String)>,
@@ -167,6 +173,8 @@ pub struct Ready {
     group: usize,
     looks: Option<(u64, Receiver<Result<Found, String>>)>,
     wall: Option<(u64, Result<Wall, String>)>,
+    /// Every card on it had its picture in the last frame.
+    whole: bool,
     shows: Option<Shows>,
     /// The card that was pressed while the character had just changed. It counts as soon as that is worked out.
     waits: Option<String>,
@@ -257,32 +265,62 @@ fn find(name: &str, [data, drawing]: [String; 2], faceless: bool) -> Result<Foun
             name,
             group,
             does,
-            reach: [0.0; 4],
+            reach: Arc::default(),
             plays: Plays::new(&clips),
             canvas: None,
+            before: None,
             fresh: false,
         }
     });
-    let mut cards: Vec<Card> = cards.collect();
-    // A rich character with all its movements would take one core seconds.
-    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let each = cards.len().div_ceil(cores).max(1);
-    std::thread::scope(|s| {
-        for some in cards.chunks_mut(each) {
-            s.spawn(|| {
-                for card in some {
-                    card.reach = Plays::new(&card.plays.clips).reach(&c);
-                }
-            });
-        }
-    });
+    let cards: Vec<Card> = cards.collect();
     Ok(Found {
-        c,
+        c: Arc::new(c),
         cards,
         not,
         legs,
         ui,
     })
+}
+
+/// The cards of a wall that still have to be measured.
+struct Measures {
+    c: Arc<Character>,
+    /// What each plays, and where to write it down.
+    cards: Vec<(Vec<usize>, Weak<Reach>)>,
+}
+
+impl Measures {
+    fn of(found: &Found) -> Measures {
+        let c = found.c.clone();
+        let card = |card: &Card| (card.plays.clips.clone(), Arc::downgrade(&card.reach));
+        let mut cards: Vec<_> = found.cards.iter().map(card).collect();
+        let long = |clips: &[usize]| clips.iter().map(|i| c.clips[*i].length).sum::<f64>();
+        cards.sort_by(|a, b| long(&a.0).total_cmp(&long(&b.0)));
+        Measures { c, cards }
+    }
+
+    /// On all cores, since a rich character with all its movements would take one of them seconds. The quick ones come
+    /// first, and `tell` is called after each.
+    fn run(&self, tell: impl Fn() + Sync) {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let next = AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..cores.min(self.cards.len()) {
+                s.spawn(|| {
+                    while let Some((clips, reach)) = self.cards.get(next.fetch_add(1, Relaxed)) {
+                        // The wall may have gone meanwhile.
+                        let Some(reach) = reach.upgrade() else {
+                            continue;
+                        };
+                        let measured = catch_unwind(|| Plays::new(clips).reach(&self.c));
+                        // It stands there as large as on all others if that has failed.
+                        let _ = reach.set(measured.unwrap_or([0.0, -1.0, 1.0, 0.0]));
+                        tell();
+                    }
+                });
+            }
+        });
+    }
 }
 
 /// Why these are not offered, each reason once.
@@ -466,8 +504,15 @@ impl Card {
         let fine = if p.pixels_per_point() < 1.5 { 2.0 } else { 1.0 };
         let size = (r.size() * p.pixels_per_point() * fine).round();
         let size = [size.x, size.y].map(|n| n.max(1.0) as u32);
+        let Some(reach) = self.reach.get() else {
+            if let Some((canvas, _)) = &self.before {
+                p.image(canvas.id, r, look::whole(), Color32::WHITE);
+            }
+            return;
+        };
+        self.before = None;
         if self.canvas.as_ref().is_none_or(|c| c.0.size() != size) {
-            let view = fit(c, self.reach, size);
+            let view = fit(c, *reach, size);
             self.canvas = Some((painter.canvas(size), view));
             self.fresh = false;
         }
@@ -704,7 +749,7 @@ impl Ready {
 
     /// Whether everything that it shows by itself is there.
     pub fn is_ready(&self) -> bool {
-        !self.open || self.looks.is_none()
+        !self.open || (self.looks.is_none() && self.whole)
     }
 
     fn refresh(&mut self, ctx: &egui::Context, document: &Document, painter: &Painter) {
@@ -719,7 +764,17 @@ impl Ready {
                 }
             }
         {
-            let wall = found.map(|found| Wall {
+            let old = self.wall.take().and_then(|w| w.1.ok());
+            let mut old = old.map(|w| w.found.cards).unwrap_or_default();
+            let wall = found.map(|mut found| {
+                // What was seen stays until the new one is measured.
+                for card in &mut found.cards {
+                    let was = old.iter_mut().find(|o| o.name == card.name);
+                    card.before = was.and_then(|o| o.canvas.take().or(o.before.take()));
+                }
+                found
+            });
+            let wall = wall.map(|found| Wall {
                 atlas: painter.atlas(&found.c),
                 ground: figure::ground(&found.c),
                 found,
@@ -737,11 +792,18 @@ impl Ready {
             std::thread::spawn(move || {
                 let found = catch_unwind(|| find(&name, texts, faceless));
                 let found = found.unwrap_or_else(|_| Err("It cannot be tried".into()));
+                let measures = found.as_ref().ok().map(Measures::of);
                 let _ = outbox.send(found);
                 ctx.request_repaint();
+                if let Some(measures) = measures {
+                    measures.run(|| ctx.request_repaint());
+                }
             });
             self.looks = Some((now, inbox));
         }
+        let wall = self.wall.as_ref().and_then(|w| w.1.as_ref().ok());
+        let mut cards = wall.iter().flat_map(|w| &w.found.cards);
+        self.whole = cards.all(|c| c.reach.get().is_some());
     }
 
     /// The wall, or the drawing on which the arms are shown.
@@ -1607,7 +1669,8 @@ mod tests {
                     plays.pass(c, 1.0 / 73.0);
                 }
                 for size in [[179, 171], [300, 330], [420, 330]] {
-                    let view = fit(c, card.reach, size);
+                    let reach = *card.reach.get().unwrap();
+                    let view = fit(c, reach, size);
                     let usual = fit(c, [0.0, -1.0, 1.0, 0.0], size).scale[0];
                     let at = |n: usize| far[n] * view.scale[0] + view.shift[n % 2];
                     let [wide, high] = size.map(|n| n as f32);
@@ -1619,7 +1682,7 @@ mod tests {
                     );
                     let part = view.scale[0] / usual;
                     let fills = |a: f32, whole: f32| a > whole * (1.0 - 2.0 * EDGE) - 1.0;
-                    let r = card.reach.map(|n| n * view.scale[0]);
+                    let r = reach.map(|n| n * view.scale[0]);
                     assert!(
                         part > 0.999 || fills(r[2] - r[0], wide) || fills(r[3] - r[1], high),
                         "{name}, {} is smaller than it has to be",
@@ -1636,6 +1699,7 @@ mod tests {
             for (name, texts) in bodies() {
                 let started = std::time::Instant::now();
                 let found = find(&name, texts, false).unwrap();
+                Measures::of(&found).run(|| ());
                 let took = started.elapsed();
                 s.spawn(move || one(name, found, took));
             }
