@@ -87,6 +87,53 @@ impl<'t> Outline<'t> {
         named.collect()
     }
 
+    /// Every place where this names a bone or a part, and never where it is the name of a clip, a word of the format or
+    /// part of a remark.
+    pub fn uses(&self, name: &str) -> Vec<Range<usize>> {
+        fn values(entry: Entry, name: &str, out: &mut Vec<Range<usize>>) {
+            if entry.word() == Some(name) {
+                out.push(entry.span());
+            }
+            for one in entry.items() {
+                values(one, name, out);
+            }
+            for (_, one) in entry.entries() {
+                values(one, name, out);
+            }
+        }
+        let is_it = |key: &str| {
+            key.strip_prefix(name)
+                .is_some_and(|r| r.is_empty() || r.starts_with('.'))
+        };
+        let mut out = vec![];
+        for (section, all) in self.0.get_ref() {
+            let section: &str = section.get_ref();
+            if section == "character" {
+                continue;
+            }
+            let all = Entry(all);
+            let tables = match NAMED.contains(&section) {
+                true => all.entries().into_iter().map(|e| e.1).collect(),
+                false => vec![all],
+            };
+            let is_clip = NAMED.contains(&section) || !SETUP.contains(&section);
+            for table in tables {
+                for (key, value) in table.0.get_ref().as_table().into_iter().flatten() {
+                    let value = Entry(value);
+                    // "length" of a clip is a number, and a bone in it has moments.
+                    let is_word = is_clip && !value.is_table() && value.items().is_empty();
+                    if is_it(key.get_ref()) && !is_word {
+                        out.push(key.span());
+                    }
+                    if !is_clip {
+                        values(value, name, &mut out);
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Where the last line of the last clip or state ends, or `otherwise` in a file without clips.
     pub fn end_of_clips(&self, otherwise: usize) -> usize {
         let mut ends = vec![];
