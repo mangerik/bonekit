@@ -470,7 +470,9 @@ impl Looks {
                 let inks = self.inks(all).into_iter().map(light);
                 inks.fold(from, how)
             };
-            most(&whites, f64::max, 0.0) - most(&pupils, f64::min, 1.0) > 0.2
+            // Narrow eyes look stern wherever they look.
+            let narrow = out.eyes.iter().all(|e| e.half.y < 0.88 * e.half.x);
+            !narrow && most(&whites, f64::max, 0.0) - most(&pupils, f64::min, 1.0) > 0.2
         };
         let own = self.section("eyes").map(|e| e.0.clone());
         out.eyelike = own.chain(drawn).collect();
@@ -484,6 +486,19 @@ impl Looks {
                 out.mouths.push(name.clone());
                 out.behind = Some(name.clone());
                 out.depth[0] = pair(part, "depth").unwrap_or_default();
+            }
+            // A line around one eye goes with it. Glasses are larger, and stay.
+            let around_eye = |r: Rect| {
+                out.eyes.iter().any(|e| {
+                    let (off, wide) = (r.center() - e.at, r.width() / (2.0 * e.half.x));
+                    off.x.abs() < 0.5 * e.half.x
+                        && off.y.abs() < 0.8 * e.half.y
+                        && (0.6..1.8).contains(&wide)
+                })
+            };
+            let is_new = !is_mouth && !self.is_hidden(name) && !out.eyelike.contains(name);
+            if is_new && self.bounds(name).is_some_and(around_eye) {
+                out.eyelike.push(name.clone());
             }
         }
         out.depth[1] = eye_depth;
